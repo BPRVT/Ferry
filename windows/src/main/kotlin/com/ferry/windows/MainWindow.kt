@@ -42,6 +42,9 @@ class MainWindow(private val surface: VideoSurface) : JFrame("Ferry") {
     /** Supplied by the app; F12. */
     var toggleDebug: () -> Unit = {}
 
+    /** Supplied by the app; S. */
+    var toggleStretch: () -> Unit = {}
+
     /** Supplied by the app; opened by the Options button and by right-clicking the picture. */
     var showOptions: (Component, Int, Int) -> Unit = { _, _, _ -> }
 
@@ -49,6 +52,7 @@ class MainWindow(private val surface: VideoSurface) : JFrame("Ferry") {
     private val content = JPanel(cards)
     private val status = text("Starting…", 15, Font.BOLD, ACCENT)
     private val instructions = text("", 15, Font.PLAIN, TEXT)
+    private val cat = LoadingCat(ACCENT)
     private val video = VideoPanel()
 
     private var videoWidth = 0
@@ -100,11 +104,14 @@ class MainWindow(private val surface: VideoSurface) : JFrame("Ferry") {
         key(KeyEvent.VK_F) { toggleFullScreen() }
         key(KeyEvent.VK_ESCAPE) { if (isFullScreen) toggleFullScreen() }
         key(KeyEvent.VK_1) { actualSize() }
+        key(KeyEvent.VK_S) { toggleStretch() }
         key(KeyEvent.VK_F12) { toggleDebug() }
     }
 
-    fun setStatus(message: String, name: String) {
+    /** [loading]: null if something is wrong. */
+    fun setStatus(message: String, name: String, loading: Boolean? = null) {
         status.text = message
+        if (loading == null) cat.beSad() else cat.setLoading(loading)
         instructions.text = "<html><div style='text-align:center'>On your iPhone or iPad, open <b>Control Center</b>,<br>" +
             "tap <b>Screen Mirroring</b>, then choose <b>$name</b>.</div></html>"
     }
@@ -265,7 +272,7 @@ class MainWindow(private val surface: VideoSurface) : JFrame("Ferry") {
             addActionListener { showOptions(this, 0, height) }
         }
         page.add(Box.createVerticalGlue())
-        ICON?.let { page.add(IconView(it)) }
+        page.add(cat)
         page.add(Box.createVerticalStrut(18))
         page.add(status)
         page.add(Box.createVerticalStrut(14))
@@ -281,18 +288,6 @@ class MainWindow(private val surface: VideoSurface) : JFrame("Ferry") {
         foreground = colour
         alignmentX = CENTER_ALIGNMENT
         horizontalAlignment = JLabel.CENTER
-    }
-
-    private class IconView(private val image: java.awt.image.BufferedImage) : JComponent() {
-        init {
-            alignmentX = CENTER_ALIGNMENT
-            preferredSize = Dimension(112, 112)
-            maximumSize = preferredSize
-        }
-        override fun paintComponent(g: Graphics) {
-            (g as Graphics2D).setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-            g.drawImage(image, 0, 0, width, height, null)
-        }
     }
 
     private companion object {

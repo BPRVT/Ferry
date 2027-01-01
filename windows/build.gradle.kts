@@ -16,7 +16,7 @@ plugins {
     kotlin("jvm") version "1.9.23"
 }
 
-version = "1.0.0"
+version = "1.1.0"
 
 // Linux is supported for development and tests only; releases are built on Windows.
 val onWindows = OperatingSystem.current().isWindows

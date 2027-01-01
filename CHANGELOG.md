@@ -17,6 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Windows 1.1.0] - 2027-01-01
+
+### Added
+
+- **Stretch to fill the screen** (`S`, or Options): fills the black edges by changing the picture's shape.
+- A cat on the start page. It turns round while Ferry starts, restarts after a changed option, or
+  connects. Otherwise it watches the mouse, can be stroked and clicked, and sleeps when left alone.
+
+---
+
 ## [Windows 1.0.0] - 2027-01-01
 
 The first release of **Ferry for Windows**: an iPhone's or iPad's screen, on a laptop, over your own

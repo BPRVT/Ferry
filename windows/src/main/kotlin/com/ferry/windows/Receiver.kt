@@ -33,6 +33,9 @@ class Preferences(context: Context) {
     var alwaysOnTop: Boolean
         get() = stored.getBoolean("alwaysOnTop", false)
         set(value) = stored.edit().putBoolean("alwaysOnTop", value).apply()
+    var stretch: Boolean
+        get() = stored.getBoolean("stretch", false)
+        set(value) = stored.edit().putBoolean("stretch", value).apply()
     var debug: Boolean
         get() = stored.getBoolean("debug", false)
         set(value) = stored.edit().putBoolean("debug", value).apply()
