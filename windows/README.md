@@ -105,5 +105,6 @@ Windows), plus WiX 3 for the installer. From the top of the repository:
 ```
 
 **To release:** set `version` in `build.gradle.kts`, update `RELEASE_NOTES.md`, then push a tag named
-`windows-v` plus that version. GitHub builds, tests and publishes it. Fire TV releases use plain `v`
+`windows-v` plus that version, or make a release with that tag on GitHub's website and leave it empty.
+GitHub builds and tests the app, then adds the downloads. Fire TV releases use plain `v`
 tags and are not affected.
