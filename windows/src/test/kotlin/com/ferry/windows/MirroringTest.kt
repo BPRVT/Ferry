@@ -101,13 +101,15 @@ class MirroringTest {
             // Resized while the phone's screen is still and no new frames arrive.
             surface.setBounds(960, 960)
             assertQuarters(960, 443)
-            surface.stretch = true
-            assertQuarters(960, 960)
+            surface.setBounds(960, 600)
+            assertQuarters(960, 443)
+            surface.fill = true
+            assertQuarters(960, 600)
             // The window can be a pixel or two larger than the picture. That is not worth blurring it for.
             surface.setBounds(1921, 887)
             assertQuarters(1920, 886)
+            surface.fill = false
             surface.setBounds(960, 960)
-            surface.stretch = false
             assertQuarters(960, 443)
         }
     }
@@ -188,12 +190,7 @@ class MirroringTest {
         init {
             prepareRuntime()
             com.ferry.receiver.airplay.VideoDecoder.warmUp()
-            // Into the test report, where a failure on a machine nobody can log in to is diagnosed.
-            timber.log.Timber.plant(object : timber.log.Timber.Tree() {
-                override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
-                    if (priority >= 4) println(message + (t?.let { "\n" + it.stackTraceToString() } ?: ""))
-                }
-            })
+            TestLog.plant()
         }
 
         const val FAIRPLAY_KEY = "b3bb1fef09d1aa153ab3c8448cbdd42f"

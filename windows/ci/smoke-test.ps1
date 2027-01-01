@@ -1,23 +1,45 @@
 # Starts a built Ferry.exe, mirrors a test video to it, and checks that the video is on the screen.
-#   smoke-test.ps1 -Exe path\to\Ferry.exe -Screenshot name.png
-param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Screenshot)
+#   smoke-test.ps1 -Exe path\to\Ferry.exe -Screenshot name.png [-Android]
+# With -Android, Ferry is set to Android and already knows the fake phone, and is told to mirror it by
+# pressing Enter, which is its "Mirror Test phone" button.
+param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Screenshot, [switch]$Android)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 
 $env:FERRY_HOME = Join-Path $env:RUNNER_TEMP ("ferry-" + [guid]::NewGuid())
 $log = Join-Path $env:FERRY_HOME 'ferry.log'
+$ready = 'mDNS registered: _raop'
+$fake = 'fakeIPhone'
+if ($Android) {
+    New-Item -ItemType Directory $env:FERRY_HOME | Out-Null
+    Set-Content (Join-Path $env:FERRY_HOME 'settings.properties') "source=ANDROID`nphones=adb-FAKE-phone|Test phone"
+    $ready = 'Android: adb ready'
+    $fake = 'fakeAndroid'
+}
 $app = Start-Process $Exe -PassThru
 $phone = $null
 try {
     $deadline = (Get-Date).AddSeconds(60)
     # Ready means announced on the network, not merely running.
-    while (-not ((Test-Path $log) -and (Select-String -Path $log -Pattern 'mDNS registered: _raop' -Quiet))) {
+    while (-not ((Test-Path $log) -and (Select-String -Path $log -Pattern $ready -Quiet))) {
         if ($app.HasExited) { throw "Ferry exited with code $($app.ExitCode)" }
         if ((Get-Date) -gt $deadline) { throw 'Ferry did not become ready within 60 seconds' }
         Start-Sleep -Milliseconds 300
     }
-    $phone = Start-Process cmd -ArgumentList '/c', 'gradlew.bat -p windows fakeIPhone -Pseconds=16 --console=plain' -PassThru -NoNewWindow
+    $phone = Start-Process cmd -ArgumentList '/c', "gradlew.bat -p windows $fake -Pseconds=16 --console=plain" -PassThru -NoNewWindow
     $null = $phone.Handle   # without this, PowerShell forgets the exit code
+
+    if ($Android) {
+        $deadline = (Get-Date).AddSeconds(60)
+        while (-not (Select-String -Path $log -Pattern 'found READY adb-FAKE-phone' -Quiet)) {
+            if ((Get-Date) -gt $deadline) { throw 'Ferry did not find the fake phone on the network' }
+            Start-Sleep -Milliseconds 300
+        }
+        Start-Sleep -Seconds 1
+        if (-not (New-Object -ComObject WScript.Shell).AppActivate('Ferry')) { throw 'no window named Ferry' }
+        Start-Sleep -Milliseconds 500
+        [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    }
 
     # Poll for the picture: red, green, blue and white quarters, each a good part of the screen.
     $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -40,7 +62,7 @@ try {
         $bitmap.Save($Screenshot); $graphics.Dispose(); $bitmap.Dispose()
     }
     $phone.WaitForExit()
-    if ($phone.ExitCode -ne 0) { throw 'the fake iPhone failed' }
+    if ($phone.ExitCode -ne 0) { throw 'the fake phone failed' }
     if (-not $seen) { throw 'the mirrored picture never appeared on the screen' }
     if ($app.HasExited) { throw 'Ferry closed by itself' }
     $errors = Select-String -Path $log -Pattern '^\S+ E '

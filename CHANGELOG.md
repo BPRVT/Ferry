@@ -17,6 +17,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Windows 2.0.0] - 2027-01-01
+
+### Added
+
+- **Android phones**, over Wi-Fi, with picture and sound: a switch on the start page chooses between
+  iPhone / iPad and Android. Needs Android 11 or later. The phone is paired once, by QR code or six-digit
+  code, through Android's own Wireless debugging; nothing is installed on it. Ferry carries scrcpy's
+  phone-side program and a private copy of Google's adb for this.
+- A check of the Windows build against a real Android, in an emulator. It is still being made to work and does
+  not hold up a release.
+
+### Changed
+
+- **Stretch is now Fill the screen** (`S`): the picture keeps its shape and is enlarged to cover the screen,
+  trimming what does not fit, instead of being distorted. A phone or iPad held upright is still shown whole.
+- A second Ferry is now noticed whichever kind of phone the first is set to.
+
+---
+
 ## [Windows 1.1.0] - 2027-01-01
 
 ### Added

@@ -72,7 +72,8 @@ internal class Diagnostics(private val dataDirectory: File) {
         }
         section("Ferry") {
             "version ${System.getProperty("ferry.version")}\nname ${preferences.name}\npicture ${preferences.quality}\n" +
-                "stretch ${preferences.stretch}\nsound ${preferences.sound}\nweak Wi-Fi ${preferences.smoothWifi}\nalways on top ${preferences.alwaysOnTop}"
+                "fill ${preferences.fill}\nsound ${preferences.sound}\nweak Wi-Fi ${preferences.smoothWifi}\nalways on top ${preferences.alwaysOnTop}\n" +
+                "set to ${preferences.source.label}, ${preferences.phones.size} Android phones paired"
         }
         section("PC") {
             val memory = Runtime.getRuntime()

@@ -5,14 +5,18 @@ import android.net.nsd.NsdManager
 import android.provider.Settings
 import com.ferry.receiver.airplay.AirPlayReceiver
 import com.ferry.receiver.service.ProtocolState
+import com.ferry.windows.android.Phone
 import java.io.File
 
-/** How much detail to ask the iPhone for. It scales its screen to fit inside this. */
+/** How much detail to ask the phone for. It scales its screen to fit inside this. */
 enum class Quality(val label: String, val width: Int, val height: Int) {
     SMOOTH("Smoother (720p)", 1280, 720),
     STANDARD("Standard (1080p)", 1920, 1080),
     SHARP("Sharper (1440p)", 2560, 1440),
 }
+
+/** What kind of phone Ferry is set to mirror. The two work quite differently, so one at a time. */
+enum class Source(val label: String) { APPLE("iPhone / iPad"), ANDROID("Android") }
 
 /** The user's choices, remembered between runs. */
 class Preferences(context: Context) {
@@ -33,9 +37,18 @@ class Preferences(context: Context) {
     var alwaysOnTop: Boolean
         get() = stored.getBoolean("alwaysOnTop", false)
         set(value) = stored.edit().putBoolean("alwaysOnTop", value).apply()
-    var stretch: Boolean
+    /** Stored as "stretch", which is what this did before 2.0.0: whoever turned that on wants this. */
+    var fill: Boolean
         get() = stored.getBoolean("stretch", false)
         set(value) = stored.edit().putBoolean("stretch", value).apply()
+    var source: Source
+        get() = Source.entries.find { it.name == stored.getString("source", null) } ?: Source.APPLE
+        set(value) = stored.edit().putString("source", value.name).apply()
+    /** Android phones this PC is paired with, most recently used first. */
+    var phones: List<Phone>
+        get() = stored.getString("phones", null).orEmpty().lines().filter { '|' in it }
+            .map { Phone(it.substringBefore('|'), it.substringAfter('|')) }
+        set(value) = stored.edit().putString("phones", value.joinToString("\n") { "${it.id}|${it.name}" }).apply()
     var debug: Boolean
         get() = stored.getBoolean("debug", false)
         set(value) = stored.edit().putBoolean("debug", value).apply()
@@ -63,6 +76,7 @@ class Receiver(
     private var running: AirPlayReceiver? = null
 
     fun start() {
+        if (running != null) return
         Settings.deviceName = preferences.name
         val quality = preferences.quality
         lateinit var started: AirPlayReceiver

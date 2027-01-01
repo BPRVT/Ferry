@@ -15,7 +15,19 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories { mavenCentral() }
+    repositories {
+        mavenCentral()
+        // scrcpy's own releases, fetched as plain files. build.gradle.kts checks their SHA-256.
+        exclusiveContent {
+            forRepository {
+                ivy("https://github.com/Genymobile/scrcpy/releases/download") {
+                    patternLayout { artifact("v[revision]/[module]-v[revision].[ext]") }
+                    metadataSources { artifact() }
+                }
+            }
+            filter { includeGroup("com.genymobile.scrcpy") }
+        }
+    }
 }
 
 rootProject.name = "ferry-windows"

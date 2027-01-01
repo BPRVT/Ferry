@@ -8,6 +8,8 @@ import org.bytedeco.ffmpeg.global.avutil.AVCOL_SPC_BT470BG
 import org.bytedeco.ffmpeg.global.avutil.AVCOL_SPC_SMPTE170M
 import org.bytedeco.ffmpeg.global.avutil.AV_PIX_FMT_BGR0
 import org.bytedeco.ffmpeg.global.avutil.av_frame_alloc
+import org.bytedeco.ffmpeg.global.avutil.AV_FRAME_CROP_UNALIGNED
+import org.bytedeco.ffmpeg.global.avutil.av_frame_apply_cropping
 import org.bytedeco.ffmpeg.global.avutil.av_frame_free
 import org.bytedeco.ffmpeg.global.avutil.av_frame_get_buffer
 import org.bytedeco.ffmpeg.global.avutil.av_frame_ref
@@ -90,8 +92,11 @@ class VideoSurface : Surface() {
         lock.notifyAll()
     }
 
-    /** Fill all the space available, changing the picture's shape, rather than leaving edges black. */
-    var stretch = false
+    /**
+     * Cover all the space available, trimming what does not fit, rather than leaving edges black.
+     * The picture keeps its shape. See [cover] for when this is not done.
+     */
+    var fill = false
         set(value) = synchronized(lock) {
             field = value
             changed = true
@@ -136,8 +141,11 @@ class VideoSurface : Surface() {
                     changed = false
                     av_frame_unref(frame)
                     av_frame_ref(frame, latest)   // shares the pixels; nothing is copied
-                    val fitted = fit(videoWidth, videoHeight, boundsWidth, boundsHeight)
-                    if (stretch) stretched(fitted, boundsWidth, boundsHeight) else fitted
+                    val covered = if (fill) cover(videoWidth, videoHeight, boundsWidth, boundsHeight) else null
+                    if (covered == null) fit(videoWidth, videoHeight, boundsWidth, boundsHeight) else {
+                        crop(frame, covered.first, covered.second)
+                        boundsWidth to boundsHeight
+                    }
                 }
             } ?: break
             runCatching {
@@ -176,9 +184,36 @@ class VideoSurface : Surface() {
                 Math.round(videoHeight * scale).toInt().coerceAtLeast(1)
         }
 
-        /** The whole space, unless [fitted] already fills it to within a rounding error: that stays sharp. */
-        private fun stretched(fitted: Pair<Int, Int>, width: Int, height: Int): Pair<Int, Int> =
-            if (width - fitted.first <= 2 && height - fitted.second <= 2) fitted else width to height
+        /**
+         * The size of the middle part of the video that has the same shape as the space, so that it can
+         * cover it without being distorted. Null if the whole video should be shown instead: because it
+         * already fills the space to within a pixel or two, or because too little of it would be left,
+         * as with a phone held upright on a wide screen.
+         */
+        internal fun cover(videoWidth: Int, videoHeight: Int, width: Int, height: Int): Pair<Int, Int>? {
+            val (fittedWidth, fittedHeight) = fit(videoWidth, videoHeight, width, height)
+            if (width - fittedWidth <= 2 && height - fittedHeight <= 2) return null
+            val scale = maxOf(width.toDouble() / videoWidth, height.toDouble() / videoHeight)
+            // Even numbers, because colour is stored for pairs of pixels.
+            val partWidth = Math.round(width / scale / 2).toInt().times(2).coerceIn(2, videoWidth)
+            val partHeight = Math.round(height / scale / 2).toInt().times(2).coerceIn(2, videoHeight)
+            val visible = partWidth.toDouble() * partHeight / (videoWidth.toDouble() * videoHeight)
+            return if (visible < LEAST_VISIBLE) null else partWidth to partHeight
+        }
+
+        /** An iPad held sideways keeps 75% to 85% on a laptop, and an upright one would keep under half. */
+        private const val LEAST_VISIBLE = 0.6
+
+        /** Narrows [frame] to its middle. Only the frame's description changes; the pixels are shared. */
+        private fun crop(frame: AVFrame, width: Int, height: Int) {
+            val left = (frame.width() - width) / 4 * 2
+            val top = (frame.height() - height) / 4 * 2
+            frame.crop_left(left.toLong())
+            frame.crop_right((frame.width() - width - left).toLong())
+            frame.crop_top(top.toLong())
+            frame.crop_bottom((frame.height() - height - top).toLong())
+            check(av_frame_apply_cropping(frame, AV_FRAME_CROP_UNALIGNED) >= 0) { "FFmpeg could not crop the picture" }
+        }
     }
 }
 

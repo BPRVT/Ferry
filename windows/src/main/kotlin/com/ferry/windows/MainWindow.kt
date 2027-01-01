@@ -8,6 +8,7 @@ import java.awt.Dimension
 import java.awt.Font
 import java.awt.Graphics
 import java.awt.Graphics2D
+import java.awt.GridBagLayout
 import java.awt.Insets
 import java.awt.Rectangle
 import java.awt.RenderingHints
@@ -43,16 +44,25 @@ class MainWindow(private val surface: VideoSurface) : JFrame("Ferry") {
     var toggleDebug: () -> Unit = {}
 
     /** Supplied by the app; S. */
-    var toggleStretch: () -> Unit = {}
+    var toggleFill: () -> Unit = {}
 
     /** Supplied by the app; opened by the Options button and by right-clicking the picture. */
     var showOptions: (Component, Int, Int) -> Unit = { _, _, _ -> }
+
+    /** Supplied by the app; the iPhone/Android switch on the start page. */
+    var chooseSource: (Source) -> Unit = {}
 
     private val cards = CardLayout()
     private val content = JPanel(cards)
     private val status = text("Starting…", 15, Font.BOLD, ACCENT)
     private val instructions = text("", 15, Font.PLAIN, TEXT)
     private val cat = LoadingCat(ACCENT)
+    private val sourceSwitch = Switch(Source.entries.map { it to it.label }, font(14, Font.BOLD)) { chooseSource(it) }
+    private val qrCode = QrCode(QR_SIDE)
+    private val actions = JPanel()
+    private var shownActions: List<String> = emptyList()
+    /** The start page's size, which grows a little when it holds a QR code or buttons. */
+    private var welcomeSize = WELCOME_SIZE
     private val video = VideoPanel()
 
     private var videoWidth = 0
@@ -104,16 +114,61 @@ class MainWindow(private val surface: VideoSurface) : JFrame("Ferry") {
         key(KeyEvent.VK_F) { toggleFullScreen() }
         key(KeyEvent.VK_ESCAPE) { if (isFullScreen) toggleFullScreen() }
         key(KeyEvent.VK_1) { actualSize() }
-        key(KeyEvent.VK_S) { toggleStretch() }
+        key(KeyEvent.VK_S) { toggleFill() }
         key(KeyEvent.VK_F12) { toggleDebug() }
     }
 
-    /** [loading]: null if something is wrong. */
-    fun setStatus(message: String, name: String, loading: Boolean? = null) {
-        status.text = message
-        if (loading == null) cat.beSad() else cat.setLoading(loading)
-        instructions.text = "<html><div style='text-align:center'>On your iPhone or iPad, open <b>Control Center</b>,<br>" +
-            "tap <b>Screen Mirroring</b>, then choose <b>$name</b>.</div></html>"
+    /** What the start page shows. */
+    class Welcome(
+        val source: Source,
+        val status: String,
+        /** HTML. */
+        val instructions: String,
+        /** Null if something is wrong. */
+        val loading: Boolean? = null,
+        /** What a QR code beside the cat should say. */
+        val qrText: String? = null,
+        /** Buttons, the first being what Enter does. */
+        val actions: List<Pair<String, () -> Unit>> = emptyList(),
+    )
+
+    fun show(page: Welcome) {
+        sourceSwitch.select(page.source)
+        status.text = page.status
+        if (page.loading == null) cat.beSad() else cat.setLoading(page.loading)
+        instructions.text = "<html><div style='text-align:center'>${page.instructions}</div></html>"
+        qrCode.text = page.qrText
+        qrCode.isVisible = page.qrText != null
+        showActions(page.actions)
+        val wanted = Dimension(
+            if (page.qrText != null) WIDE_WELCOME else WELCOME_SIZE.width,
+            WELCOME_SIZE.height + if (page.source == Source.ANDROID) ANDROID_EXTRA_HEIGHT else 0,
+        )
+        if (wanted == welcomeSize) return
+        welcomeSize = wanted
+        if (!isMirroring && !isFullScreen && extendedState and MAXIMIZED_BOTH == 0) resizeAroundCentre(wanted.width, wanted.height)
+    }
+
+    private fun showActions(wanted: List<Pair<String, () -> Unit>>) {
+        // Left alone when unchanged, as a phone appearing elsewhere must not take a button from under the mouse.
+        if (wanted.map { it.first } == shownActions) return
+        shownActions = wanted.map { it.first }
+        actions.removeAll()
+        rootPane.defaultButton = null
+        wanted.forEachIndexed { i, (label, action) ->
+            val button = JButton(label).apply {
+                alignmentX = CENTER_ALIGNMENT
+                font = font(if (i == 0) 15 else 13, if (i == 0) Font.BOLD else Font.PLAIN)
+                cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+                addActionListener { action() }
+            }
+            if (i == 0) rootPane.defaultButton = button
+            actions.add(button)
+            actions.add(Box.createVerticalStrut(8))
+        }
+        actions.isVisible = wanted.isNotEmpty()
+        actions.revalidate()
+        actions.repaint()
     }
 
     /**
@@ -135,7 +190,7 @@ class MainWindow(private val surface: VideoSurface) : JFrame("Ferry") {
         videoHeight = 0
         if (isFullScreen) toggleFullScreen()
         title = "Ferry"
-        if (extendedState and MAXIMIZED_BOTH == 0) resizeAroundCentre(WELCOME_SIZE.width, WELCOME_SIZE.height)
+        if (extendedState and MAXIMIZED_BOTH == 0) resizeAroundCentre(welcomeSize.width, welcomeSize.height)
     }
 
     /** A picture of this size is arriving: show it and give the window its shape. */
@@ -271,32 +326,53 @@ class MainWindow(private val surface: VideoSurface) : JFrame("Ferry") {
             cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
             addActionListener { showOptions(this, 0, height) }
         }
+        // Side by side and centred; whichever is hidden takes no room.
+        val picture = JPanel(GridBagLayout()).apply {
+            isOpaque = false
+            alignmentX = CENTER_ALIGNMENT
+            cat.minimumSize = cat.preferredSize
+            qrCode.isVisible = false
+            add(cat)
+            add(qrCode)
+        }
+        actions.layout = BoxLayout(actions, BoxLayout.Y_AXIS)
+        actions.isOpaque = false
+        actions.alignmentX = CENTER_ALIGNMENT
+        actions.isVisible = false
+        page.add(sourceSwitch)
         page.add(Box.createVerticalGlue())
-        page.add(cat)
+        page.add(picture)
         page.add(Box.createVerticalStrut(18))
         page.add(status)
         page.add(Box.createVerticalStrut(14))
         page.add(instructions)
-        page.add(Box.createVerticalStrut(24))
+        page.add(Box.createVerticalStrut(18))
+        page.add(actions)
+        page.add(Box.createVerticalStrut(6))
         page.add(options)
         page.add(Box.createVerticalGlue())
         return page
     }
 
     private fun text(value: String, size: Int, style: Int, colour: Color) = JLabel(value).apply {
-        font = Font(if (isWindows) "Segoe UI" else Font.SANS_SERIF, style, size)
+        font = font(size, style)
         foreground = colour
         alignmentX = CENTER_ALIGNMENT
         horizontalAlignment = JLabel.CENTER
     }
 
-    private companion object {
-        const val WELCOME = "welcome"
-        const val VIDEO = "video"
-        val WELCOME_SIZE = Dimension(460, 400)
+    private fun font(size: Int, style: Int) = Font(if (isWindows) "Segoe UI" else Font.SANS_SERIF, style, size)
+
+    internal companion object {
+        private const val WELCOME = "welcome"
+        private const val VIDEO = "video"
+        private val WELCOME_SIZE = Dimension(460, 440)
+        private const val WIDE_WELCOME = 540
+        private const val ANDROID_EXTRA_HEIGHT = 110
+        private const val QR_SIDE = 190
         val BACKGROUND = Color(0x0B0B0B)
         val TEXT = Color(0xE8E8E8)
         val ACCENT = Color(0x00E5A0)   // the green in Ferry's icon
-        val ICON = MainWindow::class.java.getResource("/ferry-icon.png")?.let { ImageIO.read(it) }
+        private val ICON = MainWindow::class.java.getResource("/ferry-icon.png")?.let { ImageIO.read(it) }
     }
 }
