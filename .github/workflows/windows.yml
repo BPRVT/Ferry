@@ -121,6 +121,13 @@ jobs:
             (cd dist && sha256sum *)
             echo '```'
           } > notes.md
-          # --latest=false: "Latest" on the repository page stays the Fire TV app.
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "Ferry for Windows $version" --notes-file notes.md --latest=false
+          # Making a release on GitHub's website creates the tag too, so the release can already exist.
+          if ! id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq .id); then
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --title "Ferry for Windows $version" --notes-file notes.md --latest=false
+            exit
+          fi
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          # make_latest=false: "Latest" on the repository page stays the Fire TV app.
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" --silent \
+            -f name="Ferry for Windows $version" -F body=@notes.md -f make_latest=false
