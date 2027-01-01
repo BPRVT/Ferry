@@ -274,6 +274,15 @@ internal class AndroidReceiver(
         private const val FIND_TIMEOUT_S = 12
         private val PAIRED = Regex("""Successfully paired to .*\[guid=(.+?)]""")
 
+        private val ADDRESS = Regex("""[A-Za-z0-9][A-Za-z0-9._-]*:(\d{1,5})(?!\d)""")
+
+        /**
+         * The address in what someone copied off the phone's screen, or null. Up to Android 16 that is
+         * "192.168.1.20:37123", and after it can be "Android_ABC123.local:37123 and 4 more".
+         */
+        fun addressIn(text: String): String? =
+            ADDRESS.find(text.trim())?.takeIf { it.range.first == 0 && it.groupValues[1].toInt() in 1..65_535 }?.value
+
         internal fun InetSocketAddress.text() = "${address.hostAddress}:$port"
 
         private fun bitRate(quality: Quality) = when (quality) {

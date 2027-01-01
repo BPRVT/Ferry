@@ -3,6 +3,7 @@ package com.ferry.windows.android
 import android.media.AudioFormat
 import android.media.AudioTrack
 import com.ferry.receiver.airplay.StreamStats
+import com.ferry.receiver.util.Logger
 import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -17,12 +18,20 @@ internal class PhoneSound : AutoCloseable {
 
     private val waiting = LinkedBlockingDeque<ByteArray>()
     @Volatile private var closed = false
+    /** Left out so far to get back to the present. */
+    @Volatile var skippedMs = 0
+        private set
     private val player = thread(name = "FerryPhoneSoundOut", isDaemon = true, priority = Thread.MAX_PRIORITY) { run() }
 
     fun play(pcm: ByteArray) {
         waiting += pcm
         // A long stall on the Wi-Fi arrives all at once. Skip to the present instead of lagging behind.
-        if (waitingMs() > TOO_MUCH_MS) while (waitingMs() > START_MS) waiting.pollFirst() ?: break
+        val before = waitingMs()
+        if (before <= TOO_MUCH_MS) return
+        while (waitingMs() > START_MS) waiting.pollFirst() ?: break
+        val skipped = before - waitingMs()
+        skippedMs += skipped
+        Logger.i("Android: sound was ${before} ms behind, skipped $skipped ms")
     }
 
     private fun waitingMs(): Int = waiting.sumOf { it.size } / BYTES_PER_MS

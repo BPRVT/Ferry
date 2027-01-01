@@ -90,7 +90,7 @@ class AndroidMirroringTest {
         assertQuarters(1920, 886)
         assertEquals(listOf(498 to 1080, 1920 to 886), sizes)
 
-        phone.playTones(2.0)
+        phone.playTones(3.0)
         assertTones()
 
         preferences.quality = Quality.SMOOTH
@@ -175,6 +175,15 @@ class AndroidMirroringTest {
         assertFalse(invitation.accepts(Announcement(Announcement.Kind.READY, invitation.name, where)))
     }
 
+    @Test fun `understands the addresses phones show`() {
+        for ((shown, address) in listOf(
+            "192.168.1.20:37123" to "192.168.1.20:37123",
+            " 192.168.1.20:37123\n" to "192.168.1.20:37123",
+            "Android_FVGO5EML.local:44089 and 4 more" to "Android_FVGO5EML.local:44089",
+            "192.168.1.20" to null, "192.168.1.20:99999" to null, "192.168.1.20:371234" to null, "-s:5555" to null, "482913" to null, "" to null,
+        )) assertEquals(shown, address, AndroidReceiver.addressIn(shown))
+    }
+
     @Test fun `reads the stream's packet headers`() {
         val bytes = ByteBuffer.allocate(64)
             .putInt(1 shl 31).putInt(1080).putInt(2400)
@@ -199,9 +208,12 @@ class AndroidMirroringTest {
         near(Color.RED, 0.25, 0.4); near(Color.GREEN, 0.75, 0.25); near(Color.BLUE, 0.25, 0.75); near(Color.WHITE, 0.75, 0.75)
     }
 
-    /** 440 Hz on the left and 880 Hz on the right must come out that way, and nearly all of it. */
+    /**
+     * 440 Hz on the left and 880 Hz on the right must come out that way. Of the 3 seconds sent, 1.7 will do,
+     * because after a stall some is rightly skipped, and a shared machine has those. See PhoneSoundTest.
+     */
     private fun assertTones() {
-        waitFor("sound") { synchronized(played) { played.size() } > 48_000 * 4 * 17 / 10 }
+        waitFor("sound", { "${synchronized(played) { played.size() } / 192} ms came" }) { synchronized(played) { played.size() } > 48_000 * 4 * 17 / 10 }
         val pcm = synchronized(played) { played.toByteArray() }
         for ((channel, wanted) in listOf(0 to 440, 1 to 880)) {
             val strongest = listOf(220, 440, 880, 1760).maxBy { hz ->
@@ -217,10 +229,10 @@ class AndroidMirroringTest {
         }
     }
 
-    private fun waitFor(what: String, condition: () -> Boolean) {
+    private fun waitFor(what: String, soFar: () -> String = { "" }, condition: () -> Boolean) {
         val deadline = System.nanoTime() + 25_000_000_000
         while (!condition()) {
-            assertTrue("timed out waiting for $what; states=$states sizes=$sizes", System.nanoTime() < deadline)
+            assertTrue("timed out waiting for $what ${soFar()}; states=$states sizes=$sizes", System.nanoTime() < deadline)
             Thread.sleep(20)
         }
     }

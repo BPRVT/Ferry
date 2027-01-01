@@ -6,9 +6,12 @@ set -euo pipefail
 pictures=$(realpath "$1")
 here=$(cd "$(dirname "$0")/.." && pwd)
 
+# Nothing asked of the phone may hang the whole check.
+adb() { timeout 30 adb "$@"; }
+
 # What is on the phone's screen, one element per line.
 screen() {
-  timeout 20 adb shell 'rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; cat /data/local/tmp/ui.xml' 2>/dev/null | sed 's/<node/\n<node/g'
+  adb shell 'rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; cat /data/local/tmp/ui.xml' 2>/dev/null | sed 's/<node/\n<node/g' || true
 }
 # Taps the first element whose text matches, waiting for it, and scrolling down if it does not come.
 tap() {
@@ -32,16 +35,22 @@ stuck() {
   exit 1
 }
 # The port at the end of an address, such as 10.0.2.16:37123, in what the screen shows.
-ports() { grep -oE 'text="[^" ]*[.:][^" ]*:[0-9]+"' | sed -E 's/.*:([0-9]+)"/\1/' || true; }
+# Newer Androids show Android_ABC123.local:37123 and 4 more.
+ports() { grep -oE 'text="[^" ]*[.:][^" ]*:[0-9]+( [^"]*)?"' | sed -E 's/^text="[^" ]*:([0-9]+).*/\1/' || true; }
 
 adb shell settings put global development_settings_enabled 1
 adb shell settings put system accelerometer_rotation 0
+step() { echo "$(date +%T) $1"; }
+step "setting up"
 for what in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $what 0; done
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell am force-stop com.android.settings
-adb shell am start -W -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS --es :settings:fragment_args_key toggle_adb_wireless >/dev/null
-sleep 2
+step "opening Developer options"
+adb shell am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS --es :settings:fragment_args_key toggle_adb_wireless >/dev/null
+sleep 4
+adb exec-out screencap -p > "$pictures/settings.png"
+step "looking for Wireless debugging"
 tap "Wireless debugging"
 sleep 2
 tap "Use wireless debugging"

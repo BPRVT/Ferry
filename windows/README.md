@@ -115,7 +115,7 @@ being stroked with the mouse, and clicked (twice, quickly).
 - Both must be on the same Wi-Fi, without a VPN, and the phone not on a guest network.
 - Some Wi-Fi keeps devices from finding each other. Then pair with the 6-digit code, typing in the address
   the phone shows, and mirror with **Options → Connect by address**, using the address on the phone's
-  Wireless debugging page. (The two addresses end in different numbers.)
+  Wireless debugging page, such as `192.168.1.20:37123` or `Android_ABC123.local:37123`. (The two addresses end in different numbers.)
 
 **"The phone no longer knows this PC".** Choose **Add another phone** and pair again.
 

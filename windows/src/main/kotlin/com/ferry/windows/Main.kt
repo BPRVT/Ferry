@@ -214,7 +214,7 @@ private class App(private val dataDirectory: File, private val log: FileLog?) {
             add(JLabel("Leave that open on the phone, and copy from it:"))
             add(JLabel("Wi-Fi pairing code (6 digits)"))
             add(code)
-            add(JLabel("IP address & port (usually fills in by itself)"))
+            add(JLabel("Address & port (usually fills in by itself)"))
             add(address)
         }
         fill.start()
@@ -222,9 +222,9 @@ private class App(private val dataDirectory: File, private val log: FileLog?) {
         fill.stop()
         if (answer != JOptionPane.OK_OPTION) return
         val digits = code.text.filter(Char::isDigit)
-        val where = address.text.trim()
-        if (digits.length != 6 || !ADDRESS.matches(where)) {
-            tell("Pair with a code", "The code has 6 digits, and the address looks like 192.168.1.20:37123.\nBoth are on the phone's screen.")
+        val where = AndroidReceiver.addressIn(address.text)
+        if (digits.length != 6 || where == null) {
+            tell("Pair with a code", "The code has 6 digits, and the address ends in a colon and a number, such as 192.168.1.20:37123.\nBoth are on the phone's screen.")
             return
         }
         android.pair(where, digits)
@@ -234,9 +234,11 @@ private class App(private val dataDirectory: File, private val log: FileLog?) {
         val entered = JOptionPane.showInputDialog(
             window,
             "For a phone that is already paired but that Ferry does not find.\n" +
-                "Type the \"IP address & Port\" shown on its Wireless debugging page:", ""
-        )?.trim() ?: return
-        if (ADDRESS.matches(entered)) android.connect(entered) else tell("Connect by address", "An address looks like 192.168.1.20:37123.")
+                "Type the address and port shown on its Wireless debugging page,\n" +
+                "such as 192.168.1.20:37123 or Android_ABC123.local:37123:", ""
+        ) ?: return
+        AndroidReceiver.addressIn(entered)?.let(android::connect)
+            ?: tell("Connect by address", "An address ends in a colon and a number, such as 192.168.1.20:37123.")
     }
 
     private fun showAndroidSteps() = tell(
@@ -412,9 +414,5 @@ private class App(private val dataDirectory: File, private val log: FileLog?) {
             runCatching { receiver.shutdown() }
             exitProcess(0)
         }
-    }
-
-    private companion object {
-        val ADDRESS = Regex("""\d{1,3}(\.\d{1,3}){3}:\d{1,5}""")
     }
 }
