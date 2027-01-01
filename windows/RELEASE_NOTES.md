@@ -16,5 +16,6 @@ Needs 64-bit Windows 10 or 11. Help is in the [Windows guide](https://github.com
 - Picture and sound, in a window that takes your screen's shape and turns when you turn the phone
 - Full screen (double-click or F11), and actual size (1)
 - The laptop's screen stays on while you mirror
+- Debugging tools: live details (F12), and **Options → Debugging → Save debug report**, which also collects crash details
 
-It has been tested on Windows with a simulated iPhone, not yet with a real one. If yours does not connect, please [open an issue](https://github.com/BPRVT/Ferry/issues).
+It has been tested on Windows with a simulated iPhone, not yet with a real one. If yours does not connect, please save a debug report and [open an issue](https://github.com/BPRVT/Ferry/issues).

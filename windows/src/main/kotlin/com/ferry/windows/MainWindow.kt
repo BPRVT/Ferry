@@ -39,6 +39,9 @@ import javax.swing.SwingUtilities
  */
 class MainWindow(private val surface: VideoSurface) : JFrame("Ferry") {
 
+    /** Supplied by the app; F12. */
+    var toggleDebug: () -> Unit = {}
+
     /** Supplied by the app; opened by the Options button and by right-clicking the picture. */
     var showOptions: (Component, Int, Int) -> Unit = { _, _, _ -> }
 
@@ -56,7 +59,31 @@ class MainWindow(private val surface: VideoSurface) : JFrame("Ferry") {
     private var windowedBounds: Rectangle? = null
     val isFullScreen: Boolean get() = windowedBounds != null
 
+    /** Live details drawn over whatever the window shows, or null for none. */
+    var debugText: String? = null
+        set(value) {
+            field = value
+            debugPanel.isVisible = value != null
+            debugPanel.repaint()
+        }
+
+    /** Lies over the whole window but takes no clicks. */
+    private val debugPanel = object : JComponent() {
+        override fun contains(x: Int, y: Int) = false
+        override fun paintComponent(g: Graphics) {
+            val lines = debugText?.lines() ?: return
+            (g as Graphics2D).setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+            g.font = Font(Font.MONOSPACED, Font.PLAIN, 12)
+            val metrics = g.fontMetrics
+            g.color = Color(0, 0, 0, 190)
+            g.fillRect(6, 6, lines.maxOf(metrics::stringWidth) + 16, lines.size * metrics.height + 12)
+            g.color = ACCENT
+            lines.forEachIndexed { i, line -> g.drawString(line, 14, 12 + metrics.ascent + i * metrics.height) }
+        }
+    }
+
     init {
+        glassPane = debugPanel
         iconImages = listOfNotNull(ICON)
         content.background = BACKGROUND
         content.add(welcomePage(), WELCOME)
@@ -73,6 +100,7 @@ class MainWindow(private val surface: VideoSurface) : JFrame("Ferry") {
         key(KeyEvent.VK_F) { toggleFullScreen() }
         key(KeyEvent.VK_ESCAPE) { if (isFullScreen) toggleFullScreen() }
         key(KeyEvent.VK_1) { actualSize() }
+        key(KeyEvent.VK_F12) { toggleDebug() }
     }
 
     fun setStatus(message: String, name: String) {

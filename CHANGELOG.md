@@ -27,6 +27,8 @@ Wi-Fi. It lives in [`windows/`](windows) and has its own version numbers and `wi
 - A Windows app with an installer and a portable zip. It compiles the same AirPlay receiver source
   files as the Fire TV app, with FFmpeg in place of MediaCodec and its own mDNS, so Apple's Bonjour
   is not needed.
+- Debugging tools: live details over the picture (F12), a one-file debug report, and an offer to save
+  that report after a crash.
 - A workflow that, on a real Windows machine, installs the finished installer, mirrors a test video
   to it from a simulated iPhone, and checks that the picture is on the screen before publishing.
 

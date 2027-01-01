@@ -55,28 +55,39 @@ internal object KeepAwake {
     }
 }
 
-/** Writes the receiver's log to ferry.log, keeping the previous run's as ferry-previous.log. */
-internal class FileLog(directory: File) : Timber.Tree() {
-    private val file = File(directory, "ferry.log")
-    private val writer: PrintWriter
+/**
+ * Writes the receiver's log to ferry.log. What came before, from the previous run or because the file
+ * became too large, is kept as ferry-previous.log.
+ */
+internal class FileLog(private val directory: File, private val maxChars: Long = 5_000_000) : Timber.Tree() {
+    private val lock = Any()
+    private var writer = open()
     private var written = 0L
 
-    init {
+    /** Also write the details only useful for finding a fault. */
+    @Volatile var detailed = false
+
+    private fun open(): PrintWriter {
         directory.mkdirs()
+        val file = File(directory, "ferry.log")
         val previous = File(directory, "ferry-previous.log")
         if (file.exists()) { previous.delete(); file.renameTo(previous) }
-        writer = PrintWriter(file.bufferedWriter())
+        return PrintWriter(file.bufferedWriter())
     }
 
     override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
-        if (priority < INFO) return
+        if (priority < if (detailed) DEBUG else INFO) return
         val line = buildString {
             append(LocalTime.now().toString().take(12)).append(' ').append("  VDIWE"[priority.coerceIn(2, 6)]).append(' ')
             append(message)
             if (t != null) append('\n').append(StringWriter().also { t.printStackTrace(PrintWriter(it)) })
         }
-        synchronized(writer) {
-            if (written > MAX_CHARS) return
+        synchronized(lock) {
+            if (written > maxChars) {
+                writer.close()
+                writer = open()
+                written = 0
+            }
             written += line.length
             writer.println(line)
             writer.flush()
@@ -84,7 +95,7 @@ internal class FileLog(directory: File) : Timber.Tree() {
     }
 
     private companion object {
+        const val DEBUG = 3
         const val INFO = 4
-        const val MAX_CHARS = 5_000_000L
     }
 }
