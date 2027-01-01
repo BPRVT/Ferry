@@ -70,12 +70,14 @@ jobs:
           $install = Start-Process $setup -ArgumentList '/quiet' -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "the installer failed with code $($install.ExitCode)" }
           ./windows/ci/smoke-test.ps1 -Exe "$env:LOCALAPPDATA\Ferry\Ferry.exe" -Screenshot installed.png
+          ./windows/ci/smoke-test.ps1 -Exe "$env:LOCALAPPDATA\Ferry\Ferry.exe" -Screenshot installed-android.png -Android
 
       - name: Unzip the portable version and mirror to it
         shell: pwsh
         run: |
           Expand-Archive (Get-Item dist/*Portable*.zip) portable
           ./windows/ci/smoke-test.ps1 -Exe (Resolve-Path portable/Ferry/Ferry.exe) -Screenshot portable.png
+          ./windows/ci/smoke-test.ps1 -Exe (Resolve-Path portable/Ferry/Ferry.exe) -Screenshot portable-android.png -Android
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -83,8 +85,8 @@ jobs:
           name: test-results
           path: |
             windows/build/reports/tests/test/
-            installed.png
-            portable.png
+            installed*.png
+            portable*.png
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
@@ -93,9 +95,53 @@ jobs:
           path: dist/
           compression-level: 0
 
+  # Real Android on the other end, which needs Linux: GitHub's Windows machines cannot run an emulator.
+  # The code checked is the same; what differs on Windows is covered by the job above.
+  android:
+    name: Mirror a real Android (emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Start an Android phone
+        env:
+          IMAGE: system-images;android-36;google_apis;x86_64
+        run: |
+          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          sdkmanager --list 2>/dev/null | grep -oE 'system-images;android-3[6-9][^ ]*;x86_64' | sort -u || true
+          (yes || true) | sdkmanager platform-tools emulator "$IMAGE" > /dev/null
+          echo no | avdmanager create avd --name phone --package "$IMAGE" --device pixel_7
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+          adb shell getprop ro.build.version.release
+
+      - name: Build
+        run: ./gradlew -p windows testClasses buildNative --console=plain
+
+      - name: Pair with it and mirror it
+        run: mkdir -p pictures && timeout 600 ./windows/ci/android-check.sh pictures
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-results
+          path: |
+            pictures/*.png
+            emulator.log
+          if-no-files-found: ignore
+
   release:
     name: Publish the release
-    needs: build
+    needs: [build, android]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:

@@ -188,12 +188,7 @@ class MirroringTest {
         init {
             prepareRuntime()
             com.ferry.receiver.airplay.VideoDecoder.warmUp()
-            // Into the test report, where a failure on a machine nobody can log in to is diagnosed.
-            timber.log.Timber.plant(object : timber.log.Timber.Tree() {
-                override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
-                    if (priority >= 4) println(message + (t?.let { "\n" + it.stackTraceToString() } ?: ""))
-                }
-            })
+            TestLog.plant()
         }
 
         const val FAIRPLAY_KEY = "b3bb1fef09d1aa153ab3c8448cbdd42f"

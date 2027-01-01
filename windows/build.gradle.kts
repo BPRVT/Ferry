@@ -10,13 +10,14 @@
  *                                          and through (VideoDecoder, AirPlayVideoPlayer)
  *   src/main/kotlin/com/ferry/windows/…    the window and the app around it
  */
+import java.security.MessageDigest
 import org.gradle.internal.os.OperatingSystem
 
 plugins {
     kotlin("jvm") version "1.9.23"
 }
 
-version = "1.1.0"
+version = "2.0.0"
 
 // Linux is supported for development and tests only; releases are built on Windows.
 val onWindows = OperatingSystem.current().isWindows
@@ -51,6 +52,16 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
+// To update: change these three from the release's SHA256SUMS.txt, then run the tests and the Android
+// job in .github/workflows/windows.yml, which checks the stream format against a real Android.
+val scrcpyVersion = "5.2"
+val scrcpyArchive = if (onWindows) "scrcpy-win64" else "scrcpy-linux-x86_64"
+val scrcpyArchiveType = if (onWindows) "zip" else "tar.gz"
+val scrcpyArchiveSha256 =
+    if (onWindows) "f5f70ed1f7fa09577f1b6d79743623bfd52f325c5e4d3c37eec6771d8234e0fa"
+    else "b5a13b73dd82d39dd2816b68e28c2f1ef8944d116b29b21b7f0ffd4cda174a9d"
+val androidTools: Configuration by configurations.creating
+
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.8.1")   // Dispatchers.Main
@@ -67,7 +78,45 @@ dependencies {
     runtimeOnly("org.bytedeco:ffmpeg:7.1.1-1.5.12:$nativePlatform")
     runtimeOnly("org.bytedeco:javacpp:1.5.12:$nativePlatform")
 
+    implementation("com.google.zxing:core:3.5.3")            // the QR code Android phones pair with
+    androidTools("com.genymobile.scrcpy:$scrcpyArchive:$scrcpyVersion@$scrcpyArchiveType")
+
     testImplementation("junit:junit:4.13.2")
+    testImplementation("com.google.zxing:javase:3.5.3")      // reads the QR code back
+}
+
+// ─── What Ferry uses to reach Android phones ─────────────────────────────────────────────────────
+
+/**
+ * Google's adb and scrcpy's phone-side program, out of scrcpy's release for this platform. They go
+ * inside our jar; AndroidTools unpacks them when they are first needed.
+ */
+val bundleAndroidTools by tasks.registering(Copy::class) {
+    val archive = androidTools.elements.map { it.single().asFile }
+    inputs.property("sha256", scrcpyArchiveSha256)
+    doFirst {
+        val digest = MessageDigest.getInstance("SHA-256").digest(archive.get().readBytes())
+        val actual = digest.joinToString("") { "%02x".format(it) }
+        check(actual == scrcpyArchiveSha256) { "${archive.get().name} is not the file it should be: SHA-256 is $actual" }
+    }
+    from(archive.map { if (onWindows) zipTree(it) else tarTree(it) }) {
+        include("*/adb", "*/adb.exe", "*/AdbWin*.dll", "*/scrcpy-server", "*/LICENSE*")
+        eachFile {
+            val kept = if (name.startsWith("LICENSE")) "scrcpy-LICENSE.txt" else name
+            relativePath = RelativePath(true, "android-tools", kept)
+        }
+        includeEmptyDirs = false
+    }
+    into(layout.buildDirectory.dir("android-tools"))
+}
+
+sourceSets["main"].resources.srcDir(bundleAndroidTools)
+
+/** AndroidTools passes this to the phone-side program, which refuses to run for any other version. */
+tasks.processResources {
+    val version = scrcpyVersion
+    inputs.property("scrcpyVersion", version)
+    doLast { destinationDir.resolve("android-tools/version").writeText(version) }
 }
 
 // ─── Native code: the same FairPlay and ALAC sources the Fire TV app builds ──────────────────────
@@ -127,6 +176,23 @@ tasks.register<JavaExec>("fakeIPhone") {
     mainClass.set("com.ferry.windows.FakeIPhoneKt")
     systemProperty("java.library.path", nativeLibDir.get().asFile.path)
     args((findProperty("seconds") as String?) ?: "20")
+}
+
+/** Pretends to be an Android phone, for checking a packaged Ferry without one. See FakeAndroid. */
+tasks.register<JavaExec>("fakeAndroid") {
+    dependsOn(buildNative)
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.ferry.windows.FakeAndroidMain")
+    args((findProperty("seconds") as String?) ?: "60")
+}
+
+/** Mirrors a real Android, or an emulator. Run through ci/android-check.sh. */
+tasks.register<JavaExec>("androidCheck") {
+    dependsOn(buildNative)
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.ferry.windows.AndroidCheck")
+    systemProperty("java.library.path", nativeLibDir.get().asFile.path)
+    args((findProperty("checkArgs") as String?)?.split('|').orEmpty())
 }
 
 /** Everything jpackage needs in one folder: our jar, its dependencies and the native libraries. */
