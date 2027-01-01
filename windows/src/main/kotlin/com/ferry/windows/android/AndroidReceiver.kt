@@ -179,14 +179,8 @@ internal class AndroidReceiver(
     fun connect(address: String) = attempt(AndroidState.Connecting(address)) { isCurrent -> mirror(null, address, isCurrent) }
 
     private fun mirror(id: String?, serial: String, isCurrent: () -> Boolean) {
-        // adb can go on believing in a connection long after the phone has left.
-        tools.run("disconnect", serial)
-        val answer = tools.run("connect", serial)
+        reach(serial, isCurrent)
         if (!isCurrent()) return
-        if (!answer.text.contains("connected to $serial") || "failed" in answer.text) {
-            Logger.w("Android: connecting failed: ${answer.text}")
-            throw Unreachable(if ("authenticate" in answer.text) "The phone no longer knows this PC – pair it again" else "Could not reach the phone")
-        }
         val name = nameOf(serial)
         state = AndroidState.Connecting(name ?: "your phone")
         onChange()
@@ -208,6 +202,25 @@ internal class AndroidReceiver(
             state = AndroidState.Mirroring(shown)
         }
         onChange()
+    }
+
+    /** Sees to it that adb is connected to [serial]. */
+    private fun reach(serial: String, isCurrent: () -> Boolean) {
+        // Still connected from last time? adb can believe so long after the phone has left, so ask the phone.
+        if (tools.run("-s", serial, "shell", "echo here", timeoutS = 3).let { it.ok && it.text == "here" }) return
+        tools.run("disconnect", serial)
+        var tries = 0
+        while (isCurrent()) {
+            val answer = tools.run("connect", serial)
+            if (answer.text.contains("connected to $serial") && "failed" !in answer.text) return
+            if (!isCurrent()) return
+            Logger.w("Android: connecting failed: ${answer.text}")
+            if ("authenticate" in answer.text) throw Unreachable("The phone no longer knows this PC – pair it again")
+            // With no reason after it, the phone did answer, but turned the connection down. Soon after
+            // another has ended, Android does that for a moment.
+            if (answer.text != "failed to connect to $serial" || ++tries == CONNECT_TRIES) throw Unreachable("Could not reach the phone")
+            Thread.sleep(700)
+        }
     }
 
     private fun ended(which: AndroidSession) {
@@ -272,6 +285,7 @@ internal class AndroidReceiver(
 
     companion object {
         private const val FIND_TIMEOUT_S = 12
+        private const val CONNECT_TRIES = 8
         private val PAIRED = Regex("""Successfully paired to .*\[guid=(.+?)]""")
 
         private val ADDRESS = Regex("""[A-Za-z0-9][A-Za-z0-9._-]*:(\d{1,5})(?!\d)""")

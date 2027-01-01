@@ -47,8 +47,13 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell am force-stop com.android.settings
 step "opening Developer options"
-adb shell am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS --es :settings:fragment_args_key toggle_adb_wireless >/dev/null
-sleep 4
+# Just after starting up, a phone can go back to its home screen by itself.
+for try in $(seq 6); do
+  adb shell am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS
+  sleep 5
+  adb shell dumpsys window | grep mCurrentFocus | grep -q com.android.settings && break
+  adb shell dumpsys window | grep mCurrentFocus || true
+done
 adb exec-out screencap -p > "$pictures/settings.png"
 step "looking for Wireless debugging"
 tap "Wireless debugging"
@@ -84,7 +89,11 @@ echo "pairing on port $pairing"
 adb forward tcp:20001 "tcp:$pairing" >/dev/null
 adb forward tcp:20002 "tcp:$port" >/dev/null
 cd "$here/.."
-./gradlew -p windows androidCheck --console=plain -PcheckArgs="127.0.0.1:20001|$code|127.0.0.1:20002|$pictures|adb shell settings put system user_rotation 1"
+if ! ./gradlew -p windows androidCheck --console=plain -PcheckArgs="127.0.0.1:20001|$code|127.0.0.1:20002|$pictures|adb shell settings put system user_rotation 1"; then
+  echo "Wireless debugging: $(adb shell settings get global adb_wifi_enabled), on port $(adb shell getprop service.adb.tls.port)"
+  adb logcat -d | grep -iE " adbd|AdbDebugging|AndroidRuntime" | tail -60
+  exit 1
+fi
 leftover=$(adb shell 'sleep 2; ls /data/local/tmp' | grep ferry || true)
 [ -z "$leftover" ] || { echo "left on the phone: $leftover"; exit 1; }
 echo "OK: nothing left on the phone"
