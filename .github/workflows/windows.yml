@@ -98,9 +98,15 @@ jobs:
   # Real Android on the other end, which needs Linux: GitHub's Windows machines cannot run an emulator.
   # The code checked is the same; what differs on Windows is covered by the job above.
   android:
-    name: Mirror a real Android (emulator)
+    name: Mirror a real Android ${{ matrix.android }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:   # the newest, and the oldest Ferry supports
+          - { android: 17, image: "system-images;android-37.2;google_apis;x86_64" }
+          - { android: 11, image: "system-images;android-30;google_apis;x86_64" }
     steps:
       - uses: actions/checkout@v4
 
@@ -112,9 +118,11 @@ jobs:
 
       - name: Start an Android phone
         env:
-          IMAGE: system-images;android-36;google_apis;x86_64
+          IMAGE: ${{ matrix.image }}
         run: |
           sudo chmod 666 /dev/kvm
+          # Otherwise avdmanager and the emulator each pick a different folder.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd" && mkdir -p "$ANDROID_AVD_HOME"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           (yes || true) | sdkmanager platform-tools emulator "$IMAGE" > /dev/null
@@ -139,7 +147,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-results
+          name: android-${{ matrix.android }}-results
           path: |
             pictures/*.png
             emulator.log
