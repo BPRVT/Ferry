@@ -29,7 +29,8 @@ object AndroidCheck {
         val surface = VideoSurface().apply { setBounds(1920, 1080) }
         val sound = AtomicLong()
         AudioTrack.pcmTap = { pcm, _ -> sound.addAndGet(pcm.size.toLong()) }
-        val receiver = AndroidReceiver(AndroidTools(File(home, "android")), preferences, surface) {}
+        val tools = AndroidTools(File(home, "android"))
+        val receiver = AndroidReceiver(tools, preferences, surface) {}
 
         fun waitFor(what: String, seconds: Int = 40, condition: () -> Boolean) {
             val deadline = System.nanoTime() + seconds * 1_000_000_000L
@@ -82,6 +83,17 @@ object AndroidCheck {
             waitFor("mirroring again, smaller and without sound") {
                 receiver.state is AndroidState.Mirroring && surface.videoSize?.let { (w, h) -> maxOf(w, h) in 1..1280 } == true
             }
+            preferences.quality = Quality.STANDARD
+            receiver.reconnect()
+            waitFor("changing the picture's quality while mirroring") {
+                receiver.state is AndroidState.Mirroring && surface.videoSize?.let { (w, h) -> maxOf(w, h) > 1280 } == true
+            }
+            receiver.disconnect()
+            Thread.sleep(1_500)
+            println("adb: " + tools.run("disconnect", address).text)
+            surface.clear()
+            receiver.connect(address)
+            waitFor("mirroring again on a new connection") { receiver.state is AndroidState.Mirroring && surface.videoSize != null }
             receiver.shutdown()
             println("OK: Ferry mirrors a real Android")
             exitProcess(0)

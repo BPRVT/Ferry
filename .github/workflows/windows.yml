@@ -155,7 +155,7 @@ jobs:
 
   release:
     name: Publish the release
-    needs: build   # not the Android check yet: it is new, and has not got through once
+    needs: build   # not the Android check, which depends on Android's own screens and can fail for its own reasons
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:

@@ -6,9 +6,12 @@ set -euo pipefail
 pictures=$(realpath "$1")
 here=$(cd "$(dirname "$0")/.." && pwd)
 
+# Nothing asked of the phone may hang the whole check.
+adb() { timeout 30 adb "$@"; }
+
 # What is on the phone's screen, one element per line.
 screen() {
-  timeout 20 adb shell 'rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; cat /data/local/tmp/ui.xml' 2>/dev/null | sed 's/<node/\n<node/g'
+  adb shell 'rm -f /data/local/tmp/ui.xml; uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; cat /data/local/tmp/ui.xml' 2>/dev/null | sed 's/<node/\n<node/g' || true
 }
 # Taps the first element whose text matches, waiting for it, and scrolling down if it does not come.
 tap() {
@@ -32,16 +35,27 @@ stuck() {
   exit 1
 }
 # The port at the end of an address, such as 10.0.2.16:37123, in what the screen shows.
-ports() { grep -oE 'text="[^" ]*[.:][^" ]*:[0-9]+"' | sed -E 's/.*:([0-9]+)"/\1/' || true; }
+# Newer Androids show Android_ABC123.local:37123 and 4 more.
+ports() { grep -oE 'text="[^" ]*[.:][^" ]*:[0-9]+( [^"]*)?"' | sed -E 's/^text="[^" ]*:([0-9]+).*/\1/' || true; }
 
 adb shell settings put global development_settings_enabled 1
 adb shell settings put system accelerometer_rotation 0
+step() { echo "$(date +%T) $1"; }
+step "setting up"
 for what in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $what 0; done
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell am force-stop com.android.settings
-adb shell am start -W -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS --es :settings:fragment_args_key toggle_adb_wireless >/dev/null
-sleep 2
+step "opening Developer options"
+# Just after starting up, a phone can go back to its home screen by itself.
+for try in $(seq 6); do
+  adb shell am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS
+  sleep 5
+  adb shell dumpsys window | grep mCurrentFocus | grep -q com.android.settings && break
+  adb shell dumpsys window | grep mCurrentFocus || true
+done
+adb exec-out screencap -p > "$pictures/settings.png"
+step "looking for Wireless debugging"
 tap "Wireless debugging"
 sleep 2
 tap "Use wireless debugging"
@@ -75,7 +89,11 @@ echo "pairing on port $pairing"
 adb forward tcp:20001 "tcp:$pairing" >/dev/null
 adb forward tcp:20002 "tcp:$port" >/dev/null
 cd "$here/.."
-./gradlew -p windows androidCheck --console=plain -PcheckArgs="127.0.0.1:20001|$code|127.0.0.1:20002|$pictures|adb shell settings put system user_rotation 1"
+if ! ./gradlew -p windows androidCheck --console=plain -PcheckArgs="127.0.0.1:20001|$code|127.0.0.1:20002|$pictures|adb shell settings put system user_rotation 1"; then
+  echo "Wireless debugging: $(adb shell settings get global adb_wifi_enabled), on port $(adb shell getprop service.adb.tls.port)"
+  adb logcat -d | grep -iE " adbd|AdbDebugging|AndroidRuntime" | tail -60
+  exit 1
+fi
 leftover=$(adb shell 'sleep 2; ls /data/local/tmp' | grep ferry || true)
 [ -z "$leftover" ] || { echo "left on the phone: $leftover"; exit 1; }
 echo "OK: nothing left on the phone"

@@ -64,6 +64,8 @@ class AudioTrack private constructor(private val format: AudioFormat, bufferByte
     private var scratch = ByteArray(0)
     /** Playing thread only: where the resampler is, in source frames, between calls. */
     private var resamplePosition = 0.0
+    /** Playing thread only, and only without a sound device: when what was written so far would have ended. */
+    private var silentUntil = System.nanoTime()
 
     fun setVolume(volume: Float): Int { gain = volume.coerceIn(0f, 1f); return 0 }
     fun play() { line?.start() }
@@ -75,12 +77,24 @@ class AudioTrack private constructor(private val format: AudioFormat, bufferByte
         pcmTap?.invoke(scratch.copyOf(length), format.sampleRate)
         val out = line
         if (out == null) {
-            if (mode == WRITE_BLOCKING) Thread.sleep(length * 1000L / (format.sampleRate * frameBytes))
+            if (mode == WRITE_BLOCKING) waitAsIfPlaying(length)
             return size
         }
         val writable = if (mode == WRITE_BLOCKING) length else minOf(length, out.available())
         out.write(scratch, 0, writable - writable % frameBytes)
         return size
+    }
+
+    /**
+     * Without a sound device, takes as long as playing would. Sleeping runs over by a little each time,
+     * most of all on Windows, so this goes by when the sound so far should have ended.
+     */
+    private fun waitAsIfPlaying(bytes: Int) {
+        val now = System.nanoTime()
+        if (now - silentUntil > 100_000_000) silentUntil = now
+        silentUntil += bytes * 1_000_000_000L / (format.sampleRate * frameBytes)
+        val ms = (silentUntil - now) / 1_000_000
+        if (ms > 0) Thread.sleep(ms)
     }
 
     /** Copies [pcm] to [scratch] with volume and speed applied; returns the resulting byte count. */
