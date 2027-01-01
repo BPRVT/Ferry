@@ -32,6 +32,7 @@ Mirroring** on the phone, or just close Ferry.
 | To do this | Do this |
 |---|---|
 | Full screen | Double-click the picture, or press `F11` (`Esc` to leave) |
+| Stretch to fill the whole screen, without black edges | Press `S` (again to undo) |
 | Actual size, one pixel for one pixel | Press `1` |
 | Options | Right-click the picture, or use the **Options** button on the start page |
 
@@ -41,6 +42,7 @@ If the actual size is bigger than your laptop's screen, Ferry shrinks it to fit.
 
 | Option | Starts as | What it does |
 |---|---|---|
+| Stretch to fill the screen | Off | Fills the black edges by changing the picture's shape, so things look wider. Best for an iPad held sideways |
 | Always on top | Off | Keeps the picture above other windows |
 | Change name | `Ferry PC` | The name your iPhone shows |
 | Picture | 1080p | 1440p is sharper; 720p is easier on a slow PC or weak Wi-Fi |

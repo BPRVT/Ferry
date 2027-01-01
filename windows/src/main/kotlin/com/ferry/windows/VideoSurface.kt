@@ -90,6 +90,14 @@ class VideoSurface : Surface() {
         lock.notifyAll()
     }
 
+    /** Fill all the space available, changing the picture's shape, rather than leaving edges black. */
+    var stretch = false
+        set(value) = synchronized(lock) {
+            field = value
+            changed = true
+            lock.notifyAll()
+        }
+
     /** The size of the video being shown, or null when there is none. */
     val videoSize: Pair<Int, Int>? get() = synchronized(lock) { if (videoWidth > 0) videoWidth to videoHeight else null }
 
@@ -128,7 +136,8 @@ class VideoSurface : Surface() {
                     changed = false
                     av_frame_unref(frame)
                     av_frame_ref(frame, latest)   // shares the pixels; nothing is copied
-                    fit(videoWidth, videoHeight, boundsWidth, boundsHeight)
+                    val fitted = fit(videoWidth, videoHeight, boundsWidth, boundsHeight)
+                    if (stretch) stretched(fitted, boundsWidth, boundsHeight) else fitted
                 }
             } ?: break
             runCatching {
@@ -166,6 +175,10 @@ class VideoSurface : Surface() {
             return Math.round(videoWidth * scale).toInt().coerceAtLeast(1) to
                 Math.round(videoHeight * scale).toInt().coerceAtLeast(1)
         }
+
+        /** The whole space, unless [fitted] already fills it to within a rounding error: that stays sharp. */
+        private fun stretched(fitted: Pair<Int, Int>, width: Int, height: Int): Pair<Int, Int> =
+            if (width - fitted.first <= 2 && height - fitted.second <= 2) fitted else width to height
     }
 }
 

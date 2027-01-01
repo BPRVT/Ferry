@@ -9,13 +9,18 @@ Mirror your iPhone or iPad to a Windows PC over your own Wi-Fi. Free, no account
 3. Open Ferry, and choose **Allow** when Windows Firewall asks.
 4. On your iPhone or iPad: **Control Center → Screen Mirroring → Ferry PC**.
 
-Needs 64-bit Windows 10 or 11. Help is in the [Windows guide](https://github.com/BPRVT/Ferry/blob/windows-v1.0.0/windows/README.md).
+Needs 64-bit Windows 10 or 11. Help is in the [Windows guide](https://github.com/BPRVT/Ferry/blob/windows-v1.1.0/windows/README.md).
 
-### In this first version
+### New in 1.1.0
+
+- **Stretch to fill the screen** (press `S`, or use Options): no more black edges beside an iPad's picture
+- **A loading cat**, while Ferry starts, restarts after a changed option, or connects
+
+### What it does
 
 - Picture and sound, in a window that takes your screen's shape and turns when you turn the phone
 - Full screen (double-click or F11), and actual size (1)
 - The laptop's screen stays on while you mirror
 - Debugging tools: live details (F12), and **Options → Debugging → Save debug report**, which also collects crash details
 
-It has been tested on Windows with a simulated iPhone, not yet with a real one. If yours does not connect, please save a debug report and [open an issue](https://github.com/BPRVT/Ferry/issues).
+If your device does not connect, please save a debug report and [open an issue](https://github.com/BPRVT/Ferry/issues).

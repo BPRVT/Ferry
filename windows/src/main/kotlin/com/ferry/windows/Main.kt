@@ -81,7 +81,9 @@ private class App(private val dataDirectory: File, private val log: FileLog?) {
         window.addWindowListener(object : WindowAdapter() {
             override fun windowClosing(e: WindowEvent) = quit()
         })
-        window.setStatus("Starting…", preferences.name)
+        window.setStatus("Starting…", preferences.name, loading = true)
+        surface.stretch = preferences.stretch
+        window.toggleStretch = { setStretch(!preferences.stretch) }
         window.toggleDebug = { setDebug(!preferences.debug) }
         setDebug(preferences.debug)
         window.isVisible = true
@@ -93,6 +95,13 @@ private class App(private val dataDirectory: File, private val log: FileLog?) {
                 if (afterCrash) offerReport()
             }
         }
+    }
+
+    private fun setStretch(on: Boolean) {
+        preferences.stretch = on
+        surface.stretch = on
+        // A window already has the picture's shape, so there it would seem to do nothing.
+        if (on && window.isMirroring && !window.isFullScreen) window.toggleFullScreen()
     }
 
     private fun setDebug(on: Boolean) {
@@ -138,14 +147,19 @@ private class App(private val dataDirectory: File, private val log: FileLog?) {
             ProtocolState.ERROR -> "No network – check that this PC is on Wi-Fi"
             ProtocolState.DISABLED -> "Starting…"
         }
-        window.setStatus(message, preferences.name)
+        val loading = when (state) {
+            ProtocolState.ADVERTISING -> false
+            ProtocolState.CONNECTED, ProtocolState.DISABLED -> true
+            ProtocolState.ERROR -> null
+        }
+        window.setStatus(message, preferences.name, loading)
         window.isConnected = state == ProtocolState.CONNECTED
     }
 
     private fun soundOnlyChanged(soundOnly: Boolean) {
         if (soundOnly) {
             window.showWelcome()
-            window.setStatus("Playing sound", preferences.name)
+            window.setStatus("Playing sound", preferences.name, loading = false)
         }
     }
 
@@ -155,6 +169,9 @@ private class App(private val dataDirectory: File, private val log: FileLog?) {
             add(item("Actual size  (1)") { window.actualSize() })
             add(item("Disconnect") { restart() })
         }
+        add(JCheckBoxMenuItem("Stretch to fill the screen  (S)", preferences.stretch).apply {
+            addActionListener { setStretch(isSelected) }
+        })
         add(JCheckBoxMenuItem("Always on top", preferences.alwaysOnTop).apply {
             addActionListener { preferences.alwaysOnTop = isSelected; window.isAlwaysOnTop = isSelected }
         })
@@ -197,7 +214,7 @@ private class App(private val dataDirectory: File, private val log: FileLog?) {
     private fun restart() {
         KeepAwake.set(false)
         window.isConnected = false
-        window.setStatus("Starting…", preferences.name)
+        window.setStatus("Starting…", preferences.name, loading = true)
         receiver.restart()
     }
 
