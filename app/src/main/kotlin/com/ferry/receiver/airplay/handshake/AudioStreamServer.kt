@@ -762,10 +762,31 @@ class AudioStreamServer(
         private fun hex(b: ByteArray, len: Int): String =
             (0 until minOf(len, b.size)).joinToString(" ") { "%02x".format(b[it]) }
 
-        /** A UDP socket bound to the IPv6 wildcard (dual-stack), OS-assigned port. */
-        private fun ipv6Socket(): DatagramSocket = DatagramSocket(null).apply {
-            reuseAddress = true
-            bind(java.net.InetSocketAddress(java.net.InetAddress.getByName("::"), 0))
+        /**
+         * A UDP socket bound to the IPv6 wildcard (dual-stack), OS-assigned port.
+         *
+         * Falls back to IPv4 on a machine with IPv6 switched off (seen on PCs, for the Windows
+         * build). The sender can only have reached us over IPv4 there, so nothing is lost; without
+         * the fallback the bind throws and takes the whole mirroring session down with it.
+         */
+        private fun ipv6Socket(): DatagramSocket = try {
+            boundSocket(java.net.InetAddress.getByName("::"))
+        } catch (e: java.net.SocketException) {
+            Logger.w("IPv6 unavailable (${e.message}) — receiving audio over IPv4")
+            boundSocket(null)
+        }
+
+        /** Binds to [address], or to the default wildcard when null. Closes the socket if that fails. */
+        private fun boundSocket(address: java.net.InetAddress?): DatagramSocket {
+            val socket = DatagramSocket(null)
+            try {
+                socket.reuseAddress = true
+                socket.bind(java.net.InetSocketAddress(address, 0))
+                return socket
+            } catch (e: java.net.SocketException) {
+                socket.close()
+                throw e
+            }
         }
 
         @Suppress("unused")

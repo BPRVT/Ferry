@@ -1,0 +1,122 @@
+# Ferry for Windows — tests, builds and (for a windows-v* tag) releases the PC app in windows/.
+#
+# Separate from the Fire TV workflows on purpose. The Fire TV release runs on tags starting with "v";
+# this one runs on tags starting with "windows-v", so neither can set off the other.
+
+name: Windows
+
+on:
+  push:
+    branches: [ "main", "claude/**" ]
+    tags: [ "windows-v*" ]
+    paths:
+      - "windows/**"
+      - "app/src/main/kotlin/**"
+      - "app/src/main/cpp/**"
+      - ".github/workflows/windows.yml"
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - "windows/**"
+      - "app/src/main/kotlin/**"
+      - "app/src/main/cpp/**"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test on Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Test
+        run: ./gradlew.bat -p windows test --console=plain
+
+      - name: Build the app and the installer
+        run: ./gradlew.bat -p windows packageInstaller --console=plain
+
+      - name: Collect the downloads
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path windows/build.gradle.kts -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "windows-v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match version $version in windows/build.gradle.kts"
+          }
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item windows/build/installer/*.exe "dist/Ferry-Windows-Setup-$version.exe"
+          Compress-Archive windows/build/app/Ferry "dist/Ferry-Windows-Portable-$version.zip"
+          Get-ChildItem dist | Format-Table Name, Length
+
+      # What people download, used the way they use it: install it, start it, mirror to it.
+      - name: Install it and mirror to it
+        shell: pwsh
+        run: |
+          $setup = (Get-Item dist/*Setup*.exe).FullName
+          $install = Start-Process $setup -ArgumentList '/quiet' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "the installer failed with code $($install.ExitCode)" }
+          ./windows/ci/smoke-test.ps1 -Exe "$env:LOCALAPPDATA\Ferry\Ferry.exe" -Screenshot installed.png
+
+      - name: Unzip the portable version and mirror to it
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-Item dist/*Portable*.zip) portable
+          ./windows/ci/smoke-test.ps1 -Exe (Resolve-Path portable/Ferry/Ferry.exe) -Screenshot portable.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: |
+            windows/build/reports/tests/test/
+            installed.png
+            portable.png
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ferry-windows
+          path: dist/
+          compression-level: 0
+
+  release:
+    name: Publish the release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ferry-windows
+          path: dist
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#windows-v}"
+          {
+            cat windows/RELEASE_NOTES.md
+            echo
+            echo "Built by GitHub Actions from commit \`$GITHUB_SHA\`. SHA-256:"
+            echo '```'
+            (cd dist && sha256sum *)
+            echo '```'
+          } > notes.md
+          # --latest=false: "Latest" on the repository page stays the Fire TV app.
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "Ferry for Windows $version" --notes-file notes.md --latest=false

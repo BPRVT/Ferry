@@ -1,0 +1,20 @@
+Mirror your iPhone or iPad to a Windows PC over your own Wi-Fi. Free, no account, no time limit.
+
+**This is the Windows app. For the Fire TV app, see the releases named "Ferry 8.x".**
+
+### Install
+
+1. Download **Ferry-Windows-Setup** below and run it. (Or the **Portable** zip: unzip it and open `Ferry.exe`.)
+2. If Windows says "Windows protected your PC", choose **More info → Run anyway**. Ferry is not signed with a paid certificate.
+3. Open Ferry, and choose **Allow** when Windows Firewall asks.
+4. On your iPhone or iPad: **Control Center → Screen Mirroring → Ferry PC**.
+
+Needs 64-bit Windows 10 or 11. Help is in the [Windows guide](https://github.com/BPRVT/Ferry/blob/windows-v1.0.0/windows/README.md).
+
+### In this first version
+
+- Picture and sound, in a window that takes your screen's shape and turns when you turn the phone
+- Full screen (double-click or F11), and actual size (1)
+- The laptop's screen stays on while you mirror
+
+It has been tested on Windows with a simulated iPhone, not yet with a real one. If yours does not connect, please [open an issue](https://github.com/BPRVT/Ferry/issues).
