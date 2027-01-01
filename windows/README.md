@@ -44,7 +44,8 @@ On the phone, with it on the same Wi-Fi as the PC:
    until it says you are a developer. It may ask for your PIN.
    (Samsung: **Settings → About phone → Software information → Build number**.)
 2. **Turn on Wireless debugging.** Open **Settings → System → Developer options**, scroll to
-   **Wireless debugging**, and turn it on. Choose **Allow** when it asks about this network.
+   **Wireless debugging**, and turn it on. Choose **OK** or **Allow** when it asks whether you
+   are sure, and about this network.
    (Samsung: **Developer options** is at the very bottom of Settings.)
 3. On the PC, set Ferry's switch to **Android**. It shows a QR code.
 4. On the phone, tap the words **Wireless debugging** to open its page, tap **Pair device with QR code**,

@@ -38,9 +38,15 @@ tap "Wireless debugging"
 sleep 2
 tap "Use wireless debugging"
 sleep 1
-if screen | grep -q 'text="Allow"'; then tap "Allow"; fi
-sleep 2
-port=$(adb shell getprop service.adb.tls.port | tr -d '\r')
+# It asks whether that is wanted at all, and whether on this network.
+port=
+for try in $(seq 15); do
+  port=$(adb shell getprop service.adb.tls.port | tr -d '\r')
+  [ "${port:-0}" -gt 0 ] && break
+  question=$(screen | grep -oiE 'text="(OK|Allow)"' | head -1 | cut -d'"' -f2 || true)
+  [ -z "$question" ] || tap "$question"
+  sleep 1
+done
 echo "wireless debugging is on port $port"
 tap "Pair device with pairing code"
 sleep 2

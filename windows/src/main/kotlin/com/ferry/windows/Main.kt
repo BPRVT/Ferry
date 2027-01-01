@@ -244,7 +244,7 @@ private class App(private val dataDirectory: File, private val log: FileLog?) {
         "You only do this once. The phone needs Android 11 or later, on the same Wi-Fi as this PC.\n\n" +
             "1. Settings → About phone: tap \"Build number\" 7 times, until it says you are a developer.\n" +
             "    (On Samsung: Settings → About phone → Software information.)\n\n" +
-            "2. Settings → System → Developer options → Wireless debugging. Turn it on, and allow it on this Wi-Fi.\n" +
+            "2. Settings → System → Developer options → Wireless debugging. Turn it on, and choose OK or Allow when asked.\n" +
             "    (On Samsung, Developer options is at the very bottom of Settings.)\n\n" +
             "3. Tap the words \"Wireless debugging\", then \"Pair device with QR code\", and scan the code in Ferry.\n\n" +
             "After that, turn on Wireless debugging and choose the phone in Ferry whenever you want to mirror.\n" +
