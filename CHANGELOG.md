@@ -9,6 +9,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The mirroring audio receiver falls back to IPv4 on a machine where IPv6 is switched off, instead of
+  failing the whole session. Found while building the Windows app, which shares this code; a Fire TV
+  has IPv6 and behaves exactly as before.
+
+---
+
+## [Windows 1.0.0] - 2027-01-01
+
+The first release of **Ferry for Windows**: an iPhone's or iPad's screen, on a laptop, over your own
+Wi-Fi. It lives in [`windows/`](windows) and has its own version numbers and `windows-v` tags.
+
+### Added
+
+- A Windows app with an installer and a portable zip. It compiles the same AirPlay receiver source
+  files as the Fire TV app, with FFmpeg in place of MediaCodec and its own mDNS, so Apple's Bonjour
+  is not needed.
+- A workflow that, on a real Windows machine, installs the finished installer, mirrors a test video
+  to it from a simulated iPhone, and checks that the picture is on the screen before publishing.
+
 ---
 
 ## [8.2.0] - 2026-10-09
