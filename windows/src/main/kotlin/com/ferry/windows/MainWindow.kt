@@ -52,7 +52,7 @@ class MainWindow(private val surface: VideoSurface) : JFrame("Ferry") {
     private val content = JPanel(cards)
     private val status = text("Starting…", 15, Font.BOLD, ACCENT)
     private val instructions = text("", 15, Font.PLAIN, TEXT)
-    private val cat = LoadingCat(ICON, ACCENT)
+    private val cat = LoadingCat(ACCENT)
     private val video = VideoPanel()
 
     private var videoWidth = 0
@@ -108,10 +108,10 @@ class MainWindow(private val surface: VideoSurface) : JFrame("Ferry") {
         key(KeyEvent.VK_F12) { toggleDebug() }
     }
 
-    /** [loading]: null if Ferry is neither busy nor has just finished being so. */
+    /** [loading]: null if something is wrong. */
     fun setStatus(message: String, name: String, loading: Boolean? = null) {
         status.text = message
-        if (loading == null) cat.rest() else cat.setLoading(loading)
+        if (loading == null) cat.beSad() else cat.setLoading(loading)
         instructions.text = "<html><div style='text-align:center'>On your iPhone or iPad, open <b>Control Center</b>,<br>" +
             "tap <b>Screen Mirroring</b>, then choose <b>$name</b>.</div></html>"
     }

@@ -38,6 +38,9 @@ Mirroring** on the phone, or just close Ferry.
 
 If the actual size is bigger than your laptop's screen, Ferry shrinks it to fit.
 
+The cat on the start page turns round while Ferry is busy, and is happy when it is ready. It also likes
+being stroked with the mouse, and clicked (twice, quickly).
+
 ### Options
 
 | Option | Starts as | What it does |

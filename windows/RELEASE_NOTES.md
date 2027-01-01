@@ -14,7 +14,7 @@ Needs 64-bit Windows 10 or 11. Help is in the [Windows guide](https://github.com
 ### New in 1.1.0
 
 - **Stretch to fill the screen** (press `S`, or use Options): no more black edges beside an iPad's picture
-- **A loading cat**, while Ferry starts, restarts after a changed option, or connects
+- **A cat**, which turns round while Ferry starts, restarts after a changed option, or connects. It watches your mouse, and likes being stroked and clicked
 
 ### What it does
 
