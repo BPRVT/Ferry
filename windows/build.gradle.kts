@@ -202,6 +202,7 @@ val stage by tasks.registering(Sync::class) {
     from(configurations.runtimeClasspath)
     from(nativeLibDir) { include("*.dll", "*.so") }
     from("../LICENSE", "../NOTICE", "THIRD-PARTY.md")
+    from(bundleAndroidTools) { include("android-tools/scrcpy-LICENSE.txt"); eachFile { path = name }; includeEmptyDirs = false }
     into(layout.buildDirectory.dir("stage"))
 }
 

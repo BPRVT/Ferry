@@ -44,7 +44,7 @@ class MainWindow(private val surface: VideoSurface) : JFrame("Ferry") {
     var toggleDebug: () -> Unit = {}
 
     /** Supplied by the app; S. */
-    var toggleStretch: () -> Unit = {}
+    var toggleFill: () -> Unit = {}
 
     /** Supplied by the app; opened by the Options button and by right-clicking the picture. */
     var showOptions: (Component, Int, Int) -> Unit = { _, _, _ -> }
@@ -114,7 +114,7 @@ class MainWindow(private val surface: VideoSurface) : JFrame("Ferry") {
         key(KeyEvent.VK_F) { toggleFullScreen() }
         key(KeyEvent.VK_ESCAPE) { if (isFullScreen) toggleFullScreen() }
         key(KeyEvent.VK_1) { actualSize() }
-        key(KeyEvent.VK_S) { toggleStretch() }
+        key(KeyEvent.VK_S) { toggleFill() }
         key(KeyEvent.VK_F12) { toggleDebug() }
     }
 

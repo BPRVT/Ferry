@@ -108,8 +108,8 @@ private class App(private val dataDirectory: File, private val log: FileLog?) {
         })
         window.chooseSource = ::chooseSource
         showStarting()
-        surface.stretch = preferences.stretch
-        window.toggleStretch = { setStretch(!preferences.stretch) }
+        surface.fill = preferences.fill
+        window.toggleFill = { setFill(!preferences.fill) }
         window.toggleDebug = { setDebug(!preferences.debug) }
         setDebug(preferences.debug)
         window.isVisible = true
@@ -255,9 +255,9 @@ private class App(private val dataDirectory: File, private val log: FileLog?) {
 
     // ─── Settings and debugging ──────────────────────────────────────────────
 
-    private fun setStretch(on: Boolean) {
-        preferences.stretch = on
-        surface.stretch = on
+    private fun setFill(on: Boolean) {
+        preferences.fill = on
+        surface.fill = on
         // A window already has the picture's shape, so there it would seem to do nothing.
         if (on && window.isMirroring && !window.isFullScreen) window.toggleFullScreen()
     }
@@ -329,8 +329,8 @@ private class App(private val dataDirectory: File, private val log: FileLog?) {
             add(item("Actual size  (1)") { window.actualSize() })
             add(item("Disconnect") { if (isAndroid) android.disconnect() else restart() })
         }
-        add(JCheckBoxMenuItem("Stretch to fill the screen  (S)", preferences.stretch).apply {
-            addActionListener { setStretch(isSelected) }
+        add(JCheckBoxMenuItem("Fill the screen  (S)", preferences.fill).apply {
+            addActionListener { setFill(isSelected) }
         })
         add(JCheckBoxMenuItem("Always on top", preferences.alwaysOnTop).apply {
             addActionListener { preferences.alwaysOnTop = isSelected; window.isAlwaysOnTop = isSelected }

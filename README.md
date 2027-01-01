@@ -11,10 +11,10 @@ A ferry carries something across to the other side. That's the job.
 
 **There are two apps in this repository:**
 
-| | Shows your iPhone or iPad on | Code | Download |
+| | Shows your phone or tablet on | Code | Download |
 |---|---|---|---|
 | **Ferry** | a Fire TV or Android TV | [`app/`](app) | [Releases](../../releases/latest) · [how to install](#install) |
-| **Ferry for Windows** | a Windows laptop or PC | [`windows/`](windows) | [Windows releases](../../releases?q=windows) · [**Windows guide**](windows/README.md) |
+| **Ferry for Windows** | a Windows laptop or PC (iPhone, iPad and Android phones) | [`windows/`](windows) | [Windows releases](../../releases?q=windows) · [**Windows guide**](windows/README.md) |
 
 Everything below is about the Fire TV app unless it says otherwise.
 
@@ -124,7 +124,8 @@ To advertise a different name, set **Settings → Device Name** in the app.
 
 Download **Ferry-Windows-Setup** from the [Windows releases](../../releases?q=windows), run it, and
 choose **Allow** when Windows Firewall asks. Then, on the iPhone or iPad, Control Center → **Screen
-Mirroring** → *Ferry PC*. The [Windows guide](windows/README.md) covers the details.
+Mirroring** → *Ferry PC*. For an Android phone, set the switch in Ferry to **Android** and pair it once. The
+[Windows guide](windows/README.md) covers the details.
 
 ---
 

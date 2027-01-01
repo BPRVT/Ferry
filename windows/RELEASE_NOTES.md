@@ -1,26 +1,32 @@
-Mirror your iPhone or iPad to a Windows PC over your own Wi-Fi. Free, no account, no time limit.
+Mirror your iPhone, iPad or Android phone to a Windows PC over your own Wi-Fi. Free, no cable, no account, no time limit.
 
 **This is the Windows app. For the Fire TV app, see the releases named "Ferry 8.x".**
 
+### New in 2.0.0: Android
+
+- **A switch at the top: iPhone / iPad or Android.**
+- **Mirrors Android phones, picture and sound, without a cable.** For Android 11 or later. Made with the Google Pixel in mind
+- **Nothing to install on the phone.** You turn on Android's own *Wireless debugging* and scan a QR code, once
+- Full screen, fill the screen, and the cat all work the same as with an iPhone
+
+### Better: Fill the screen
+
+**Stretch** is now **Fill the screen** (press `S`). An iPad's picture keeps its true shape and grows to cover the whole screen, with a little trimmed at the top and bottom, instead of being pulled wide. For the sharpest result, also choose **Options → Picture → Sharper (1440p)**.
+
+Setting up takes about five minutes the first time. The [Windows guide](https://github.com/BPRVT/Ferry/blob/windows-v2.0.0/windows/README.md#mirror-an-android-phone) goes through it step by step.
+
 ### Install
 
-1. Download **Ferry-Windows-Setup** below and run it. (Or the **Portable** zip: unzip it and open `Ferry.exe`.)
+1. Download **Ferry-Windows-Setup** below and run it. It replaces an older version and keeps your settings. (Or the **Portable** zip: unzip it and open `Ferry.exe`.)
 2. If Windows says "Windows protected your PC", choose **More info → Run anyway**. Ferry is not signed with a paid certificate.
 3. Open Ferry, and choose **Allow** when Windows Firewall asks.
-4. On your iPhone or iPad: **Control Center → Screen Mirroring → Ferry PC**.
+4. **iPhone or iPad:** Control Center → Screen Mirroring → **Ferry PC**.
+   **Android:** set the switch to Android and follow the steps.
 
-Needs 64-bit Windows 10 or 11. Help is in the [Windows guide](https://github.com/BPRVT/Ferry/blob/windows-v1.1.0/windows/README.md).
+Needs 64-bit Windows 10 or 11.
 
-### New in 1.1.0
+### Good to know
 
-- **Stretch to fill the screen** (press `S`, or use Options): no more black edges beside an iPad's picture
-- **A cat**, which turns round while Ferry starts, restarts after a changed option, or connects. It watches your mouse, and likes being stroked and clicked
-
-### What it does
-
-- Picture and sound, in a window that takes your screen's shape and turns when you turn the phone
-- Full screen (double-click or F11), and actual size (1)
-- The laptop's screen stays on while you mirror
-- Debugging tools: live details (F12), and **Options → Debugging → Save debug report**, which also collects crash details
-
-If your device does not connect, please save a debug report and [open an issue](https://github.com/BPRVT/Ferry/issues).
+- Netflix, Disney+ and other protected video shows black, on any phone.
+- Android mirroring was tested against Android in an emulator, not yet on every phone. If yours does not connect, choose **Options → Debugging → Save debug report** and [open an issue](https://github.com/BPRVT/Ferry/issues).
+- Android mirroring uses [scrcpy](https://github.com/Genymobile/scrcpy)'s phone-side program and Google's adb, both open source.
