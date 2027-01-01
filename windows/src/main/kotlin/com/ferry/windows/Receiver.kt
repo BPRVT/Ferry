@@ -33,6 +33,9 @@ class Preferences(context: Context) {
     var alwaysOnTop: Boolean
         get() = stored.getBoolean("alwaysOnTop", false)
         set(value) = stored.edit().putBoolean("alwaysOnTop", value).apply()
+    var debug: Boolean
+        get() = stored.getBoolean("debug", false)
+        set(value) = stored.edit().putBoolean("debug", value).apply()
 
     companion object {
         /** Not plain "Ferry", so it cannot be confused with a Fire TV running Ferry in the same house. */

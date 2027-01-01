@@ -1,6 +1,8 @@
 package com.ferry.windows
 
+import android.net.LanAddresses
 import com.ferry.receiver.airplay.MdnsService
+import com.ferry.receiver.airplay.StreamStats
 import com.ferry.receiver.airplay.VideoDecoder
 import com.ferry.receiver.service.ProtocolState
 import com.ferry.receiver.util.Logger
@@ -23,6 +25,7 @@ import javax.swing.JOptionPane
 import javax.swing.JPopupMenu
 import javax.swing.JRadioButtonMenuItem
 import javax.swing.SwingUtilities
+import javax.swing.Timer
 import javax.swing.UIManager
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
@@ -30,11 +33,13 @@ import kotlin.system.exitProcess
 fun main() {
     prepareRuntime()
     val dataDirectory = dataDirectory()
-    runCatching { Timber.plant(FileLog(dataDirectory)) }
+    // Before the log is opened, or a second Ferry would wipe the log of the one already running.
+    val portIsFree = portIsFree()
+    val log = if (portIsFree) runCatching { FileLog(dataDirectory).also { Timber.plant(it) } }.getOrNull() else null
     Thread.setDefaultUncaughtExceptionHandler { where, error -> Logger.e("Unexpected error on ${where.name}", error) }
     SwingUtilities.invokeLater {
         runCatching { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) }
-        if (!portIsFree()) {
+        if (!portIsFree) {
             JOptionPane.showMessageDialog(
                 null,
                 "Ferry is already running, or another AirPlay app is.\nClose it, then open Ferry again.",
@@ -43,7 +48,7 @@ fun main() {
             exitProcess(0)
         }
         av_log_set_level(AV_LOG_FATAL)
-        App(dataDirectory).start()
+        App(dataDirectory, log).start()
     }
 }
 
@@ -52,7 +57,7 @@ private fun portIsFree(): Boolean =
     runCatching { ServerSocket().use { it.bind(InetSocketAddress(MdnsService.AIRPLAY_PORT)) } }.isSuccess
 
 /** Connects the window to the receiver. Everything here runs on the window's thread. */
-private class App(private val dataDirectory: File) {
+private class App(private val dataDirectory: File, private val log: FileLog?) {
 
     private val surface = VideoSurface()
     private val window = MainWindow(surface)
@@ -62,9 +67,14 @@ private class App(private val dataDirectory: File) {
         onSoundOnly = { soundOnly -> SwingUtilities.invokeLater { soundOnlyChanged(soundOnly) } },
     )
     private val preferences get() = receiver.preferences
+    private val diagnostics = Diagnostics(dataDirectory)
+    private val debugTimer = Timer(500) { window.debugText = debugText() }
+    private var state = ProtocolState.DISABLED
 
     fun start() {
-        Logger.i("Ferry for Windows starting: ${System.getProperty("os.name")} ${System.getProperty("os.version")}")
+        val afterCrash = diagnostics.startedAfterCrash()
+        diagnostics.watchForFreezes()
+        Logger.i("Ferry for Windows ${System.getProperty("ferry.version")} starting: ${System.getProperty("os.name")} ${System.getProperty("os.version")}")
         window.showOptions = { owner, x, y -> optionsMenu().show(owner, x, y) }
         window.isAlwaysOnTop = preferences.alwaysOnTop
         window.defaultCloseOperation = JFrame.DO_NOTHING_ON_CLOSE
@@ -72,15 +82,55 @@ private class App(private val dataDirectory: File) {
             override fun windowClosing(e: WindowEvent) = quit()
         })
         window.setStatus("Starting…", preferences.name)
+        window.toggleDebug = { setDebug(!preferences.debug) }
+        setDebug(preferences.debug)
         window.isVisible = true
         // Before the iPhone can see this PC, and not on the window's thread: see VideoDecoder.warmUp.
         thread(name = "FerryWarmUp") {
             runCatching { VideoDecoder.warmUp() }.onFailure { Logger.e("FFmpeg did not load", it) }
-            SwingUtilities.invokeLater { receiver.start() }
+            SwingUtilities.invokeLater {
+                receiver.start()
+                if (afterCrash) offerReport()
+            }
+        }
+    }
+
+    private fun setDebug(on: Boolean) {
+        if (on != preferences.debug) preferences.debug = on
+        log?.detailed = on
+        Logger.chattyLoggingEnabled = on
+        window.debugText = if (on) debugText() else null
+        if (on) debugTimer.start() else debugTimer.stop()
+    }
+
+    private fun debugText() = "STATE  $state  on ${LanAddresses.current().joinToString { it.hostAddress }.ifEmpty { "no network" }}\n" +
+        StreamStats.summary().substringAfter('\n')
+
+    private fun offerReport() {
+        val answer = JOptionPane.showConfirmDialog(
+            window,
+            "Ferry did not close properly last time.\nSave a debug report, so the cause can be found?",
+            "Ferry", JOptionPane.YES_NO_OPTION
+        )
+        if (answer == JOptionPane.YES_OPTION) saveReport()
+    }
+
+    private fun saveReport() {
+        thread(name = "FerryReport") {
+            val result = runCatching { diagnostics.saveReport(preferences) }.onFailure { Logger.e("Could not save the report", it) }
+            SwingUtilities.invokeLater {
+                val message = result.fold(
+                    { "Saved on your desktop:\n${it.name}\n\nIt holds Ferry's log and details of this PC, including device names and\n" +
+                        "network addresses. It does not hold anything from your iPhone's screen." },
+                    { "The report could not be saved: ${it.message}" },
+                )
+                JOptionPane.showMessageDialog(window, message, "Ferry", JOptionPane.PLAIN_MESSAGE)
+            }
         }
     }
 
     private fun stateChanged(state: ProtocolState) {
+        this.state = state
         KeepAwake.set(state == ProtocolState.CONNECTED)
         val message = when (state) {
             ProtocolState.ADVERTISING -> "Ready"
@@ -127,7 +177,11 @@ private class App(private val dataDirectory: File) {
         })
         addSeparator()
         add(item("iPhone can't find this PC?") { showHelp() })
-        add(item("Open log folder") { runCatching { Desktop.getDesktop().open(dataDirectory) } })
+        add(JMenu("Debugging").apply {
+            add(JCheckBoxMenuItem("Show live details  (F12)", preferences.debug).apply { addActionListener { setDebug(isSelected) } })
+            add(item("Save debug report") { saveReport() })
+            add(item("Open log folder") { runCatching { Desktop.getDesktop().open(dataDirectory) } })
+        })
         addSeparator()
         add(item("Quit") { quit() })
     }

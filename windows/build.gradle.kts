@@ -159,6 +159,11 @@ val packageApp by tasks.registering(Exec::class) {
             "--add-modules", "java.desktop,java.logging,java.xml,jdk.unsupported",
             "--java-options", "-Djava.library.path=\$APPDIR",
             "--java-options", "-Xmx512m",
+            "--java-options", "-Dferry.version=$version",
+            "--java-options", "-Dferry.directory=\$APPDIR",
+            // If Java itself is brought down, its account of why goes beside the program. See Diagnostics.
+            "--java-options", "-XX:ErrorFile=\$APPDIR/crash-%p.log",
+            "--java-options", "-XX:-CreateCoredumpOnCrash",
         ) + if (onWindows) listOf("--icon", file("src/main/packaging/ferry.ico").path) else emptyList()
     )
 }

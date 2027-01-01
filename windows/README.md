@@ -62,9 +62,16 @@ wait a few seconds.
 **Netflix, Disney+ and similar show a black picture.** Those apps block their video from being
 mirrored. Ferry cannot change that.
 
-**Anything else.** Options → **Open log folder**, and attach `ferry.log` to a
-[GitHub issue](https://github.com/BPRVT/Ferry/issues). It contains device names and addresses from your
-network, so read it first if that matters to you.
+**Anything else.** Options → **Debugging**:
+
+- **Show live details** (or press `F12`) draws the connection, picture and sound status over the window,
+  and makes the log more detailed. Turn it on, then make the problem happen again.
+- **Save debug report** puts one zip file on your desktop with the log, any crash details, and facts
+  about the PC: network type, firewall rules, screens, sound devices.
+
+If Ferry crashes, it offers to save that report the next time you open it. Nothing is ever sent
+anywhere by itself. The report names this PC, its user account, devices and network addresses, so look
+inside before posting it in a public [GitHub issue](https://github.com/BPRVT/Ferry/issues).
 
 ## Good to know
 
