@@ -28,5 +28,5 @@ Needs 64-bit Windows 10 or 11.
 ### Good to know
 
 - Netflix, Disney+ and other protected video shows black, on any phone.
-- Android mirroring was tested against Android in an emulator, not yet on every phone. If yours does not connect, choose **Options → Debugging → Save debug report** and [open an issue](https://github.com/BPRVT/Ferry/issues).
+- **Android mirroring is new.** It has been tested with a simulated phone, not yet with a real one. If yours does not connect, choose **Options → Debugging → Save debug report** and [open an issue](https://github.com/BPRVT/Ferry/issues).
 - Android mirroring uses [scrcpy](https://github.com/Genymobile/scrcpy)'s phone-side program and Google's adb, both open source.

@@ -25,7 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   iPhone / iPad and Android. Needs Android 11 or later. The phone is paired once, by QR code or six-digit
   code, through Android's own Wireless debugging; nothing is installed on it. Ferry carries scrcpy's
   phone-side program and a private copy of Google's adb for this.
-- The Windows build is also checked against a real Android, in an emulator.
+- A check of the Windows build against a real Android, in an emulator. It is still being made to work and does
+  not hold up a release.
 
 ### Changed
 
