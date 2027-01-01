@@ -62,15 +62,13 @@ class MirroringTest {
             phone.startMirroring()
             val shownBefore = StreamStats.videoShown
 
-            phone.sendHeaders(portrait)
-            portrait.frames.forEach { phone.sendFrame(it); Thread.sleep(10) }
+            phone.play(portrait)
             // Every frame shown, with none still inside the decoder: that would be added delay.
             waitFor("all portrait frames") { StreamStats.videoShown - shownBefore == portrait.frames.size }
             assertEquals(listOf(498 to 1080), sizes)
             assertQuarters(498, 1080)
 
-            phone.sendHeaders(landscape)
-            landscape.frames.forEach { phone.sendFrame(it); Thread.sleep(10) }
+            phone.play(landscape)
             waitFor("all landscape frames") { StreamStats.videoShown - shownBefore == portrait.frames.size + landscape.frames.size }
             assertEquals(listOf(498 to 1080, 1920 to 886), sizes)
             assertQuarters(1920, 886)
@@ -89,8 +87,7 @@ class MirroringTest {
         sizes.clear()
         phone().use { phone ->
             phone.startMirroring()
-            phone.sendHeaders(portrait)
-            portrait.frames.forEach(phone::sendFrame)
+            phone.play(portrait)
             waitFor("a picture after reconnecting") { sizes == listOf(498 to 1080) }
         }
     }
@@ -99,9 +96,7 @@ class MirroringTest {
         surface.setBounds(400, 400)
         phone().use { phone ->
             phone.startMirroring()
-            val clip = Clip("landscape.h264")
-            phone.sendHeaders(clip)
-            clip.frames.forEach(phone::sendFrame)
+            phone.play(Clip("landscape.h264"))
             assertQuarters(400, 185)
             // Resized while the phone's screen is still and no new frames arrive.
             surface.setBounds(960, 960)

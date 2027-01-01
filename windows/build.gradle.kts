@@ -103,6 +103,8 @@ tasks.test {
     testLogging {
         events("passed", "failed", "skipped")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        // On GitHub, put the receiver's own log in the build log: there is no other easy way to see it.
+        showStandardStreams = System.getenv("CI") != null
     }
 }
 

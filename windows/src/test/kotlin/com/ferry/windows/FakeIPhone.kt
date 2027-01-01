@@ -122,6 +122,17 @@ class FakeIPhone(private val host: String = "127.0.0.1", port: Int = 7000) : Clo
         sendVideo(1, body)
     }
 
+    /** Sends a whole clip at 60 frames a second. Any faster and the receiver rightly drops frames to keep up. */
+    fun play(clip: Clip) {
+        sendHeaders(clip)
+        val started = System.nanoTime()
+        clip.frames.forEachIndexed { i, frame ->
+            val waitMs = i * 1000L / 60 - (System.nanoTime() - started) / 1_000_000
+            if (waitMs > 0) Thread.sleep(waitMs)
+            sendFrame(frame)
+        }
+    }
+
     fun sendFrame(nal: ByteArray) {
         val plain = ByteBuffer.allocate(4 + nal.size).putInt(nal.size).put(nal).array()
         sendVideo(0, videoCipher!!.update(plain))
